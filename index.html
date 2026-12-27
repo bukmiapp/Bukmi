@@ -4,6 +4,7 @@
 <meta name="theme-color" content="#176F76"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Bukmi</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;700&display=swap">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"><link rel="modulepreload" href="app.js"><link rel="modulepreload" href="config.js"><link rel="modulepreload" href="resumen.js"><link rel="modulepreload" href="juegos.js"><link rel="modulepreload" href="social.js">
 <style>
 :root{--bg:#F7F5F0;--card:#fff;--ink:#202829;--acc:#176F76;--on:#F7F5F0;--soft:#E4F0F1}
 @media(prefers-color-scheme:dark){:root{--bg:#202829;--card:#2c3637;--ink:#F7F5F0;--acc:#9FD0D4;--on:#202829;--soft:#1f4a4e;color-scheme:dark}}
@@ -150,7 +151,12 @@ button.link{width:auto;margin:0;padding:8px;border:0;background:none;color:var(-
 .wall .pc{display:block;font:400 56px/1.1 'DM Serif Display',serif;color:var(--acc);font-variant-numeric:tabular-nums}.wall .bar{display:block;height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin:8px 0}.wall .bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#EAAE92,#85CED1,#176F76)}.wall small{display:block;font-size:14px;font-weight:400}
 @keyframes wave{0%,100%{opacity:.25;transform:translateY(0) scale(.85)}50%{opacity:1;transform:translateY(-5px) scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.wall svg{animation:none;opacity:.6}}
+.splash{height:70vh;display:flex;align-items:center;justify-content:center;gap:12px}
+.splash svg{width:34px;height:34px;fill:none;stroke:#176F76;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;animation:hop 1s ease-in-out infinite}
+.splash svg:nth-child(2){stroke:#85CED1;animation-delay:.15s}.splash svg:nth-child(3){stroke:#EAAE92;animation-delay:.3s}
+@keyframes hop{0%,100%{transform:none;opacity:.45}40%{transform:translateY(-10px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.splash svg{animation:none}}
 </style></head><body>
 <div id="scroll"><button id="goback" aria-label="Volver atrás" hidden>← Volver</button>
-<main><p id="msg" role="status"></p><div id="v">Cargando…</div></main></div><nav id="nav" hidden></nav>
+<main><p id="msg" role="status"></p><div id="v"><div class="splash" role="status" aria-label="Abriendo Bukmi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zv14"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zv14"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zv14"/></svg></div></div></main></div><nav id="nav" hidden></nav>
 <script type="module" src="app.js"></script></body></html>
