@@ -6,7 +6,7 @@ const $=i=>document.getElementById(i), v=$("v");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const say=t=>{$("msg").textContent=t;if(t)scrollTo(0,0)};
 const EST={quiero:"Quiero leer",leyendo:"Estoy leyendo",leido:"Leído",abandonado:"Abandonado"};
-const GENRES=["Novela","Romance","Thriller","Policial","Fantasía","Ciencia ficción","Terror","Histórica","Juvenil","Clásicos","Poesía","Biografía","No ficción","Autoayuda","Cómic y manga"];
+const GENRES=["Novela","Romance","Thriller","Policial","Fantasía","Ciencia ficción","Terror","Histórica","Juvenil","Clásicos","Poesía","Biografía","No ficción","Autoayuda","Desarrollo profesional","Cómic y manga"];
 const field=(id,label,type="text",val="",extra="")=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
 const mascot=(t,p="mascota")=>`<div class="brand"><img src="${p}.png" alt="" style="max-width:150px"><p>${t}</p></div>`;
 const coverSrc=b=>/^https:\/\/(books\.google\.com|[a-z0-9-]+\.mzstatic\.com)\//.test(b.cover_url||"")?b.cover_url:Number(b.cover_id)>0?`https://covers.openlibrary.org/b/id/${Number(b.cover_id)}-M.jpg`:"";

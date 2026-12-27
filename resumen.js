@@ -6,7 +6,7 @@ const TYPES=[
  T("Pasaporte a otros mundos","🐉",["Fantasía","Ciencia ficción"],"#5B3F8C","La realidad está bien, pero no tanto.","Aprenderte mapas y nombres imposibles","Las sagas sin terminar","No me hablen, estoy en otro reino."),
  T("Nervios de acero","👻",["Terror"],"#3A2430","Te asustas y te encanta.","Leer con la casa a oscuras","Los ruidos después de cerrar el libro","Eso que sonó no fue nada, ¿cierto?"),
  T("Viaje sin boleto de vuelta","⏳",["Histórica"],"#7A5230","Vives un poco en otro siglo.","Soltar datos históricos en la sobremesa","Las cartas escritas a mano","En 1800 esto no pasaba."),
- T("Cerebro con hambre","🧠",["Biografía","No ficción","Autoayuda"],"#1F5C45","Lees para entender la vida, y de paso a ti.","Empezar hábitos nuevos","Subrayar casi todo","Leí en un libro que…"),
+ T("Cerebro con hambre","🧠",["Biografía","No ficción","Autoayuda","Desarrollo profesional"],"#1F5C45","Lees para entender la vida, y de paso a ti.","Empezar hábitos nuevos","Subrayar casi todo","Leí en un libro que…"),
  T("Alma vieja","🕯️",["Clásicos","Poesía"],"#4A4A3A","Las buenas palabras no pasan de moda.","Encontrar belleza en una sola frase","El olor a libro antiguo","Ya no se escribe así."),
  T("Adicto al drama ajeno","🎭",["Novela"],"#176F76","Vives cada historia como si les pasara a tus amigos.","Encariñarte en diez páginas","Los personajes que toman pésimas decisiones","¿Pero cómo se le ocurre hacer eso?"),
  T("Protagonista eterno","⚡",["Juvenil","Cómic y manga"],"#1F6FA8","Lees con toda la intensidad.","Maratonear sagas completas","Elegir bando y defenderlo","Ese personaje es mío.")];
