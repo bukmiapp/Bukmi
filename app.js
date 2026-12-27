@@ -96,9 +96,34 @@ async function home(){nav("home");const all=await mine();
  <button class="go" data-go="search">+ Agregar un libro</button>`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped,shelves,battle})[b.dataset.go]()))}
+// Lista de deseos: se eligen libros «quiero leer» y se comparten como mensaje o imagen.
+async function wishCard(title,books){const [logo,pics]=await Promise.all([loadImg("logo.png"),Promise.all(books.slice(0,7).map(coverImg))]);await document.fonts?.ready;
+ const make=withPics=>{const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");
+  x.fillStyle="#F2D6C8";x.fillRect(0,0,1080,1920);x.textAlign="center";x.fillStyle="#176F76";x.font="110px sans-serif";x.fillText("🎁",540,170);x.font="70px 'DM Serif Display',serif";x.fillText(title,540,290,960);
+  books.slice(0,7).forEach((b,i)=>{const y=350+i*176,pic=withPics&&pics[i];x.fillStyle="#F7F5F0";x.fillRect(70,y,940,160);x.fillStyle="#176F76";x.fillRect(90,y+10,93,140);
+   if(pic){const k=Math.max(93/pic.width,140/pic.height),w=93/k,h=140/k;x.drawImage(pic,(pic.width-w)/2,(pic.height-h)/2,w,h,90,y+10,93,140)}else{x.font="50px sans-serif";x.fillText("📖",136,y+97)}
+   x.textAlign="left";x.fillStyle="#202829";x.font="44px 'DM Serif Display',serif";x.fillText(b.title,210,y+72,775);x.font="32px 'DM Sans',sans-serif";x.fillText(b.author,210,y+122,775);x.textAlign="center"});
+  if(books.length>7){x.fillStyle="#202829";x.font="36px 'DM Sans',sans-serif";x.fillText(`y ${books.length-7} más`,540,1625)}
+  if(logo){const h=220,w=h*logo.width/logo.height;x.drawImage(logo,540-w/2,1660,w,h)}
+  return new Promise((ok,no)=>{try{c.toBlob(b=>b?ok(new File([b],"bukmi-lista-de-deseos.png",{type:"image/png"})):no(),"image/png")}catch(e){no(e)}})};
+ return make(true).catch(()=>make(false))}
+async function wishlist(){nav("library");const want=(await mine()).filter(s=>s.status=="quiero").map(s=>s.books);
+ if(!want.length){v.innerHTML=`<h1>🎁 Mi lista de deseos</h1>${mascot("Agrega libros como «Quiero leer» y aquí armas tu lista.","duerme")}<button class="go" id="add">Buscar libros</button>`;$("add").onclick=run(search);return}
+ v.innerHTML=`<h1>🎁 Mi lista de deseos</h1><p>Elige los libros que te gustaría recibir.</p>${field("wt","Título","text","Mi lista de deseos","maxlength=40")}
+ ${want.map((b,i)=>`<label class="card wish">${cover(b)}<div><b>${esc(b.title)}</b><br><small>${esc(b.author)}</small></div><input type="checkbox" data-w="${i}" checked></label>`).join("")}
+ <div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div>`;
+ scrollTo(0,0);let version=0,timer;
+ const update=()=>{const n=++version,books=want.filter((b,i)=>v.querySelector(`[data-w="${i}"]`).checked),title=$("wt").value.trim()||"Mi lista de deseos";
+  const msg=`🎁 ${title}\nEstos libros me encantaría tener:\n\n${books.map(b=>"📖 "+b.title+(b.author?" — "+b.author:"")).join("\n")}\n\nHecha en Bukmi 💛`;
+  const link=$("wsp"),btn=$("share");btn.disabled=true;btn.onclick=null;btn.textContent=books.length?"Preparando imagen…":"Elige un libro";
+  if(books.length)link.href="https://wa.me/?text="+encodeURIComponent(msg);else link.removeAttribute("href");
+  clearTimeout(timer);if(books.length)timer=setTimeout(()=>wishCard(title,books).then(file=>{if(n==version&&btn.isConnected)shareBtn(btn,Promise.resolve(file),title)},()=>{btn.textContent="Imagen no disponible"}),400)};
+ v.querySelectorAll("[data-w]").forEach(x=>x.onchange=update);$("wt").oninput=update;update();
+}
+const wishButton='<button class="wishbtn" data-go="wishlist">🎁 Mi lista de deseos</button>';
 async function library(f="todos"){nav("library");const all=await mine();
- v.innerHTML=`<h1>Mi biblioteca</h1>${gameButtons}<select id="f">${Object.entries({todos:"Todos",favoritos:"♥ Me encantaron",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
- v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({shelves,battle})[b.dataset.go]()));
+ v.innerHTML=`<h1>Mi biblioteca</h1>${gameButtons}${wishButton}<select id="f">${Object.entries({todos:"Todos",favoritos:"♥ Me encantaron",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({shelves,battle,wishlist})[b.dataset.go]()));
  $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||(f=="favoritos"?s.favorite:s.status==f)))}
 const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\(.*?\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
 const pagesOk=n=>n>0&&n<=20000?Math.round(n):null;
