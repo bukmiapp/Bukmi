@@ -28,6 +28,10 @@ export async function lookupGenre(title,author){
  return google&&google!="Novela"?google:apple||google;
 }
 
+export const FORMATS={papel:{emoji:"📖",name:"Papel",title:"Team papel",text:"Amas pasar las páginas y oler libro nuevo."},
+ digital:{emoji:"📱",name:"Kindle / digital",title:"Team digital",text:"Tu biblioteca entera cabe en la cartera."},
+ audio:{emoji:"🎧",name:"Audiolibro",title:"Team audiolibro",text:"Las historias te acompañan a todas partes."}};
+const HYBRID={emoji:"🔀",title:"Team híbrido",text:"Papel, pantalla o audífonos: lo importante es la historia."};
 export function summary(all,year){
  const read=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year));
  const rated=read.filter(s=>s.rating);
@@ -48,7 +52,10 @@ export function summary(all,year){
  const mix=genres.slice(0,3).map(([g,n])=>[g,Math.round(100*n/tagged)]);
  const average=rated.length?rated.reduce((a,s)=>a+Number(s.rating),0)/rated.length:0;
  const top=[...rated].sort((a,b)=>b.rating-a.rating||b.favorite-a.favorite)[0]||read.find(s=>s.favorite)||null;
- return {read,average,top,genres,mix,type,favorites:read.filter(s=>s.favorite).length};
+ const formats=count(read.map(s=>s.format)),known=formats.reduce((t,f)=>t+f[1],0);
+ let format=null;
+ if(known){const [key,n]=formats[0];format={...(n/known>=0.6?FORMATS[key]:HYBRID),mix:formats.map(([k,n])=>`${FORMATS[k].name} ${Math.round(100*n/known)}%`).join(" · ")}}
+ return {read,average,top,genres,mix,type,format,favorites:read.filter(s=>s.favorite).length};
 }
 
 const W=1080,H=1920;
@@ -69,6 +76,7 @@ export async function yearCard(data,year,covers,logo){
  x.font=sans(52);x.fillText(data.read.length==1?"libro leído":"libros leídos",540,545);
  const facts=[data.favorites?`♥ ${data.favorites} ${data.favorites==1?"favorito":"favoritos"}`:"",data.average?`★ ${data.average.toFixed(1).replace(".",",")} promedio`:""].filter(Boolean).join("  ·  ");
  x.font=sans(44,"700");x.fillStyle="#EAAE92";x.fillText(facts,540,625);
+ if(data.format){x.fillStyle="#F7F5F0";x.font=sans(36);x.fillText(`${data.format.emoji} ${data.format.title}`,540,678)}
  const n=Math.min(8,covers.length),cols=Math.min(4,n),w=220,h=330;
  for(let i=0;i<n;i++){const row=Math.floor(i/4),inRow=Math.min(cols,n-row*4),px=540-(inRow*240-20)/2+(i%4)*240,py=700+row*390;
   drawCover(x,covers[i].img,covers[i].title,px,py,w,h);x.fillStyle="#EAAE92";x.fillRect(60,py+h,960,22)}
