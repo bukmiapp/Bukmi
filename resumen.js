@@ -32,6 +32,7 @@ export const FORMATS={papel:{emoji:"📖",name:"Papel",title:"Amante del papel",
  digital:{emoji:"📱",name:"Kindle / digital",title:"Biblioteca de bolsillo",text:"Tu biblioteca entera cabe en la cartera."},
  audio:{emoji:"🎧",name:"Audiolibro",title:"Todo oídos",text:"Las historias te acompañan a todas partes."}};
 const HYBRID={emoji:"✨",title:"Lectura sin límites",text:"En papel, en pantalla o con audífonos: a ti lo que te importa es la historia."};
+export const MIN_BOOKS=3;
 export function summary(all,year){
  const read=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year));
  const rated=read.filter(s=>s.rating);
@@ -49,6 +50,7 @@ export function summary(all,year){
   else if(genres.length>=4&&genres[0][1]/tagged<0.35)type=EXPLORER;
   else type=TYPES.find(t=>t.genres.includes(genres[0][0]))||EXPLORER}
  else if(read.length)type=BY_COUNT.find(c=>read.length>=c[0])[1];
+ if(read.length<MIN_BOOKS)type=null;
  const mix=genres.slice(0,3).map(([g,n])=>[g,Math.round(100*n/tagged)]);
  const average=rated.length?rated.reduce((a,s)=>a+Number(s.rating),0)/rated.length:0;
  const top=[...rated].sort((a,b)=>b.rating-a.rating||b.favorite-a.favorite)[0]||read.find(s=>s.favorite)||null;

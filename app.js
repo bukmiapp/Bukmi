@@ -1,6 +1,6 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import {SUPABASE_URL,SUPABASE_KEY,GOOGLE} from "./config.js";
-import {summary,yearCard,typeCard,typeVideo,yearVideo,finishCard,finishVideo,THEMES,lookupGenre,FORMATS} from "./resumen.js";
+import {summary,yearCard,typeCard,typeVideo,yearVideo,finishCard,finishVideo,THEMES,MIN_BOOKS,lookupGenre,FORMATS} from "./resumen.js";
 import * as juegos from "./juegos.js";
 import * as social from "./social.js";
 const $=i=>document.getElementById(i), v=$("v");
@@ -102,6 +102,7 @@ async function list(rows){const gen=await ratings(rows.map(s=>s.books));const bo
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
  v.querySelectorAll("[data-h]").forEach(b=>b.onclick=run(async()=>{const s=rows[b.dataset.h],favorite=!s.favorite;b.disabled=true;
   try{ok(await sb.from("shelves").update({favorite}).eq("user_id",me.id).eq("book_id",s.books.id));s.favorite=favorite;b.textContent=favorite?"♥":"♡";b.setAttribute("aria-pressed",favorite)}finally{b.disabled=false}}))}
+const seen=y=>{try{return localStorage.getItem("bukmi-type-"+me.id)==y}catch{return false}};
 async function home(){nav("home");last=home;const all=await mine();
  const by=k=>all.filter(s=>s.status==k),now=by("leyendo"),read=by("leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||""))),want=by("quiero");
  const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal));
@@ -115,6 +116,8 @@ async function home(){nav("home");last=home;const all=await mine();
   ["battle","Batallas",'<path d="M4 4l12 12M20 4L8 16M4 4v3.500M4 4h3.500M20 4v3.500M20 4h-3.500M5 14l5 5M19 14l-5 5M7 17l-3 3M17 17l3 3"/>'],
   ["shelves","Librería",ICON.library],["wrapped","Mi año",'<path d="M5 21v-8M12 21V4M19 21v-12"/>']];
  v.innerHTML=`<header class="hola"><h1>Hola, ${esc((prof.name||prof.username).split(" ")[0])} 👋</h1><button data-go="profile" aria-label="Mi perfil">${pic||'<img src="mascota.png" alt="">'}</button></header>
+ ${n<MIN_BOOKS?`<section class="panel unlock"><b>✨ Descubre tu personalidad lectora</b><p>${n?`Llevas ${n} de ${MIN_BOOKS} libros leídos.`:`Agrega ${MIN_BOOKS} libros que hayas leído este año.`}</p><progress max="${MIN_BOOKS}" value="${n}"></progress><button class="go" data-go="search">Agregar un libro que leí</button></section>`
+ :!seen(y)?`<section class="panel unlock center"><b>🎉 ¡Tu personalidad lectora está lista!</b><button class="go" data-go="wrapped">Descubrirla</button></section>`:""}
  <h2>${now.length?"Continúa leyendo":"Tu próxima lectura"}</h2>
  <div id="l">${now.map(s=>`<section class="panel reading">${cover(s.books)}<div><b>${esc(s.books.title)}</b><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% completado</small><button data-i="${key(s)}">Registrar progreso</button></div></section>`).join("")}</div>
  ${now.length?"":'<section class="panel center"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
@@ -270,10 +273,11 @@ async function wrapped(year,quiet){nav("home");back();const all=await mine(),now
  <div class="tiles"><div><b>${d.average?"★ "+num(d.average):"–"}</b><small>promedio</small></div><div><b>${d.favorites}</b><small>favoritos</small></div><div><b>${esc(d.genres[0]?.[0]||"–")}</b><small>tu género</small></div></div>
  ${d.format?`<section class="card book"><span class="bigemoji">${d.format.emoji}</span><div><b>${d.format.title}</b><br>${d.format.text}<br><small>${d.format.mix}</small></div></section>`:""}
  ${d.read.some(s=>!s.format)?`<section class="card center"><b>¿Cómo leíste ${d.read.filter(s=>!s.format).length==1?"el libro que falta":"los "+d.read.filter(s=>!s.format).length+" libros sin formato"}?</b><p><small>Se marcan todos juntos; después puedes cambiar cualquiera en su ficha.</small></p><div class="row three">${Object.entries(FORMATS).map(([k,f])=>`<button data-fm="${k}">${f.emoji}<br><small>${f.name}</small></button>`).join("")}</div></section>`:""}
- <section class="type"><small>En ${year} fuiste…</small><div class="emoji">${d.type.emoji}</div><h2>${d.type.name}</h2><p>${d.type.text}</p>
+ ${d.type?`<section class="type"><small>En ${year} fuiste…</small><div class="emoji">${d.type.emoji}</div><h2>${d.type.name}</h2><p>${d.type.text}</p>
  ${[["Tu superpoder",d.type.power],["Tu debilidad",d.type.weak],["Tu frase","«"+d.type.phrase+"»"]].map(([a,b])=>`<div><small>${a}</small><br>${b}</div>`).join("")}
- ${d.mix.map(([g,n])=>`<p class="mix">${esc(g)} ${n}%<progress max="100" value="${n}"></progress></p>`).join("")}</section>
+ ${d.mix.map(([g,n])=>`<p class="mix">${esc(g)} ${n}%<progress max="100" value="${n}"></progress></p>`).join("")}</section>`:""}
  ${d.type?`<section class="panel center"><h3>Comparte tu personalidad ✨</h3><div class="swatches" role="group" aria-label="Color de tu tarjeta">${Object.entries(THEMES).map(([k,t])=>`<button data-theme="${k}" style="--c:${t.bg}" aria-label="${t.name}" title="${t.name}"><i></i></button>`).join("")}</div><canvas id="anim" class="preview" role="img" aria-label="Tarjeta animada con tu personalidad lectora"></canvas><button id="sv" class="go" disabled>Grabando video…</button><button id="s2" class="link" disabled>Preparando imagen…</button></section>`:""}
+ ${d.type?"":`<section class="panel unlock center"><b>🔒 Tu personalidad lectora</b><p>Te ${MIN_BOOKS-d.read.length==1?"falta 1 libro leído":`faltan ${MIN_BOOKS-d.read.length} libros leídos`} en ${year} para descubrirla.</p><progress max="${MIN_BOOKS}" value="${d.read.length}"></progress></section>`}
  ${d.top?`<section class="card book">${cover(d.top.books)}<div><small>Tu libro del año</small><br><b>${esc(d.top.books.title)}</b><br>${esc(d.top.books.author)}</div></section>`:""}
  <section class="panel center"><h3>Comparte tus libros 📚</h3><canvas id="anim1" class="preview" role="img" aria-label="Resumen animado con tus libros del año"></canvas><button id="sv1" class="go" disabled>Preparando video…</button><button id="s1" class="link" disabled>Preparando imagen…</button></section>`}`;
  v.querySelectorAll("[data-fm]").forEach(b=>b.onclick=run(async()=>{const ids=d.read.filter(s=>!s.format).map(s=>s.book_id);b.disabled=true;
@@ -281,6 +285,7 @@ async function wrapped(year,quiet){nav("home");back();const all=await mine(),now
  if($("yr"))$("yr").onchange=run(()=>wrapped($("yr").value));
  if($("add"))$("add").onclick=run(async()=>search());
  if(!d.read.length)return;
+ if(d.type)try{localStorage.setItem("bukmi-type-"+me.id,year)}catch{}
  const msg=`Mi ${year} en libros 📚 (desde Bukmi)`;
  const make=async withCovers=>{const logo=await loadImg("logo.png");await document.fonts?.ready;
   const list=[...d.read].sort((a,b)=>(b.rating||0)-(a.rating||0));
