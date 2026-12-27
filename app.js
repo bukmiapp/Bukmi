@@ -104,17 +104,17 @@ async function list(rows){const gen=await ratings(rows.map(s=>s.books));const bo
   try{ok(await sb.from("shelves").update({favorite}).eq("user_id",me.id).eq("book_id",s.books.id));s.favorite=favorite;b.textContent=favorite?"♥":"♡";b.setAttribute("aria-pressed",favorite)}finally{b.disabled=false}}))}
 async function home(){nav("home");last=home;const all=await mine();
  const by=k=>all.filter(s=>s.status==k),now=by("leyendo"),read=by("leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||""))),want=by("quiero");
- const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal)),h=new Date().getHours();
- const hi=h<6||h>=20?"Buenas noches":h<12?"Buenos días":"Buenas tardes",pic=await face(56),rows=[];
+ const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal));
+ const pic=await face(56),rows=[];
  const key=s=>rows.push(s)-1;
  const tile=s=>`<button class="mini" data-i="${key(s)}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):esc(s.books.title)}</small></button>`;
  const shelf=(title,list)=>list.length?`<h2>${title}</h2><div class="shelf">${list.slice(0,12).map(tile).join("")}</div>`:"";
- const today=new Date().toLocaleDateString("es-CL",{weekday:"long",day:"numeric",month:"long"}),left=prof.goal-n;
+ const left=prof.goal-n;
  const icon=d=>`<span><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></span>`;
  const quick=[["wishlist","Deseos",'<path d="M4 11h16v10H4zM2 7h20v4H2zM12 7v14M12 7C9 7 7 6 7 4.500C7 2 11 2 12 7c1-5 5-5 5-2.500C17 6 15 7 12 7"/>'],
   ["battle","Batallas",'<path d="M4 4l12 12M20 4L8 16M4 4v3.500M4 4h3.500M20 4v3.500M20 4h-3.500M5 14l5 5M19 14l-5 5M7 17l-3 3M17 17l3 3"/>'],
   ["shelves","Librería",ICON.library],["wrapped","Mi año",'<path d="M5 21v-8M12 21V4M19 21v-12"/>']];
- v.innerHTML=`<header class="hola"><div><small>${esc(today[0].toUpperCase()+today.slice(1))}</small><h1>${hi},<br>${esc((prof.name||prof.username).split(" ")[0])}</h1></div><button data-go="profile" aria-label="Mi perfil">${pic||'<img src="mascota.png" alt="">'}</button></header>
+ v.innerHTML=`<header class="hola"><h1>Hola, ${esc((prof.name||prof.username).split(" ")[0])} 👋</h1><button data-go="profile" aria-label="Mi perfil">${pic||'<img src="mascota.png" alt="">'}</button></header>
  <h2>${now.length?"Continúa leyendo":"Tu próxima lectura"}</h2>
  <div id="l">${now.map(s=>`<section class="panel reading">${cover(s.books)}<div><b>${esc(s.books.title)}</b><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% completado</small><button data-i="${key(s)}">Registrar progreso</button></div></section>`).join("")}</div>
  ${now.length?"":'<section class="panel center"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
