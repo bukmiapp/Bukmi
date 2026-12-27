@@ -263,10 +263,14 @@ function editProfile(){
  $("kill").onclick=run(async()=>{if(prompt("Se borrará todo. Escribe ELIMINAR")!="ELIMINAR")return;if(prof.avatar)ok(await sb.storage.from("avatars").remove([prof.avatar]));ok(await sb.rpc("delete_me"));await sb.auth.signOut({scope:"local"})});
 }
 let recovering=false;
+// Saludo al entrar: se va solo, o al tocarlo.
+function hello(){const o=document.createElement("button");o.className="hello";
+ o.innerHTML=`<img src="mascota.png" alt=""><b>¡Hola, ${esc((prof.name||prof.username).split(" ")[0])}! 👋</b><span>¿Qué historia vivimos hoy?</span>`;
+ const bye=()=>{o.classList.add("bye");setTimeout(()=>o.remove(),400)};o.onclick=bye;document.body.append(o);setTimeout(bye,1800)}
 sb.auth.onAuthStateChange((event,session)=>setTimeout(run(async()=>{
  if(event=="PASSWORD_RECOVERY"){recovering=true;me=session.user;prof=ok(await sb.from("profiles").select("*").eq("id",me.id).single());return newPassword()}
  if(!session){me=null;recovering=false;return auth()}
  if(me?.id==session.user.id||recovering)return;
- me=session.user;prof=ok(await sb.from("profiles").select("*").eq("id",me.id).single());await home();
+ me=session.user;prof=ok(await sb.from("profiles").select("*").eq("id",me.id).single());hello();await home();
 }),0));
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
