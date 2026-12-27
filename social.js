@@ -11,7 +11,7 @@ async function toggle(app,id,following){const t=app.sb.from("follows");
 
 export async function community(app,tab="all"){const {v,$,esc,run,ok,sb,me}=app;app.back();
  const [n,follows,blocked]=await Promise.all([counts(app),myFollows(app),sb.rpc("my_blocks").then(ok)]);
- v.innerHTML=`<h1>Comunidad 👯</h1>
+ v.innerHTML=`<h1>Mis lectores 👯</h1>
  ${app.prof().is_public?"":`<section class="card center"><b>Tu perfil es privado</b><p><small>Para que te encuentren y te sigan, hazlo público. Se verán tu nombre, foto, ciudad y país, géneros, meta, libros, notas y reseñas. Tu diario nunca se muestra.</small></p><button class="go" id="open">Hacer público mi perfil</button></section>`}
  <div class="tabs3">${[["all","Descubrir",""],["following","Siguiendo",n.following],["followers","Seguidores",n.followers]].map(([k,t,c])=>`<button data-t="${k}" class="${k==tab?"on":""}"><b>${c===""?"🔎":Number(c)}</b><small>${t}</small></button>`).join("")}</div>
  ${tab=="all"?'<form id="f" role="search"><input id="q" type="search" placeholder="Busca por nombre o usuario" aria-label="Buscar personas" enterkeyhint="search"></form>':""}
