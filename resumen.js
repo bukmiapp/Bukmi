@@ -67,7 +67,11 @@ function drawCover(x,img,title,px,py,w,h){x.fillStyle="#F7F5F0";x.fillRect(px,py
  if(img){const k=Math.max(w/img.width,h/img.height),sw=w/k,sh=h/k;x.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,px,py,w,h)}
  else{x.fillStyle="#202829";x.font=serif(Math.round(w/8));wrap(x,title,px+w/2,py+h/3,4,Math.round(w/7),w-20)}}
 const toFile=(c,name)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(new File([b],name,{type:"image/png"})):no(new Error("sin imagen")),"image/png"));
-function footer(x,logo){if(!logo)return;const h=200,w=h*logo.width/logo.height;x.fillStyle="#E4F0F1";x.beginPath();x.roundRect?.(540-w/2-40,1680,w+80,h+30,40);x.fill();x.drawImage(logo,540-w/2,1695,w,h)}
+// Logo sin recuadro. Sobre los fondos de color, solo las letras oscuras pasan a crema; el personaje no cambia.
+function footer(x,logo){if(!logo)return;const c=document.createElement("canvas");c.width=logo.width;c.height=logo.height;const l=c.getContext("2d");l.drawImage(logo,0,0);
+ const top=Math.round(c.height*0.744),img=l.getImageData(0,top,c.width,c.height-top),p=img.data;
+ for(let i=0;i<p.length;i+=4)if(p[i]<90&&p[i+1]<90&&p[i+2]<90){p[i]=247;p[i+1]=245;p[i+2]=240}
+ l.putImageData(img,0,top);const h=220,w=h*c.width/c.height;x.drawImage(c,540-w/2,1678,w,h)}
 
 export async function yearCard(data,year,covers,logo){
  const [c,x]=canvas("#176F76");
