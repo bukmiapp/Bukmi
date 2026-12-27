@@ -31,7 +31,7 @@ export async function lookupGenre(title,author){
 export const FORMATS={papel:{emoji:"📖",name:"Papel",title:"Amante del papel",text:"Amas pasar las páginas y oler libro nuevo."},
  digital:{emoji:"📱",name:"Kindle / digital",title:"Biblioteca de bolsillo",text:"Tu biblioteca entera cabe en la cartera."},
  audio:{emoji:"🎧",name:"Audiolibro",title:"Todo oídos",text:"Las historias te acompañan a todas partes."}};
-const HYBRID={emoji:"🔀",title:"Team híbrido",text:"Papel, pantalla o audífonos: lo importante es la historia."};
+const HYBRID={emoji:"🔀",title:"Lectura sin límites",text:"En papel, en pantalla o con audífonos: a ti lo que te importa es la historia."};
 export function summary(all,year){
  const read=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year));
  const rated=read.filter(s=>s.rating);
