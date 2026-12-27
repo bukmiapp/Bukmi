@@ -82,25 +82,25 @@ async function list(rows){const gen=await ratings(rows.map(s=>s.books));const bo
 async function home(){nav("home");last=home;const all=await mine();
  const by=k=>all.filter(s=>s.status==k),now=by("leyendo"),read=by("leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||""))),want=by("quiero");
  const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal)),h=new Date().getHours();
- const hi=h<6||h>=20?"Buenas noches":h<12?"Buenos días":"Buenas tardes",pic=await face(58),rows=[];
+ const hi=h<6||h>=20?"Buenas noches":h<12?"Buenos días":"Buenas tardes",pic=await face(56),rows=[];
  const key=s=>rows.push(s)-1;
  const tile=s=>`<button class="mini" data-i="${key(s)}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):esc(s.books.title)}</small></button>`;
  const shelf=(title,list)=>list.length?`<h2>${title}</h2><div class="shelf">${list.slice(0,12).map(tile).join("")}</div>`:"";
- const night=h<6||h>=20,[sky,line]=night?["🌙","Un capítulo más antes de dormir."]:h<12?["☀️","Un café y unas páginas, ¿te tinca?"]:["🌤️","Buen momento para una pausa lectora."],
-  today=new Date().toLocaleDateString("es-CL",{weekday:"long",day:"numeric",month:"long"});
- v.innerHTML=`<header class="hi ${night?"night":""}"><div class="hi-top"><span class="chip">${sky} ${esc(today[0].toUpperCase()+today.slice(1))}</span><span class="face">${pic||'<img src="mascota.png" alt="">'}</span></div>
- <p>${hi},</p><h1>${esc((prof.name||prof.username).split(" ")[0])}</h1><small>${line}</small></header>
- <section class="goal"><div class="ring" style="--q:${q}%"><span><b>${n}</b>de ${Number(prof.goal)}</span></div><div><b>Tu meta ${y}</b><p>${n>=prof.goal?"¡La cumpliste! 🎉":`Te faltan ${prof.goal-n} ${prof.goal-n==1?"libro":"libros"}`}</p></div><img src="${n>=prof.goal?"celebra":"mascota"}.png" alt=""></section>
- <button class="wrapped" data-go="wrapped">✨ Mi año lector ${y}<small>Tu resumen y personalidad, para compartir</small></button>
- <button class="wishbtn" data-go="foryou">💡 Para ti: libros que te pueden gustar</button>
- ${gameButtons}
- <h2>Estás leyendo</h2><div id="l">${now.map(s=>`<button class="card book now" data-i="${key(s)}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% · Toca para actualizar</small></div></button>`).join("")}</div>
- ${now.length?"":'<section class="card center"><img src="duerme.png" alt="" width="110"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
- <div class="tiles">${[[read.length,"leídos","📚"],[want.length,"por leer","🔖"],[all.filter(s=>s.favorite).length,"favoritos","♥"]].map(([c,t,e])=>`<button data-go="library"><span>${e}</span><b>${c}</b><small>${t}</small></button>`).join("")}</div>
- ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}
- <button class="go" data-go="search">+ Agregar un libro</button>`;
+ const today=new Date().toLocaleDateString("es-CL",{weekday:"long",day:"numeric",month:"long"}),left=prof.goal-n;
+ const icon=d=>`<span><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></span>`;
+ const quick=[["wishlist","Deseos",'<path d="M4 11h16v10H4zM2 7h20v4H2zM12 7v14M12 7C9 7 7 6 7 4.500C7 2 11 2 12 7c1-5 5-5 5-2.500C17 6 15 7 12 7"/>'],
+  ["battle","Batallas",'<path d="M4 4l12 12M20 4L8 16M4 4v3.500M4 4h3.500M20 4v3.500M20 4h-3.500M5 14l5 5M19 14l-5 5M7 17l-3 3M17 17l3 3"/>'],
+  ["shelves","Librería",ICON.library],["wrapped","Mi año",'<path d="M5 21v-8M12 21V4M19 21v-12"/>']];
+ v.innerHTML=`<header class="hola"><div><small>${esc(today[0].toUpperCase()+today.slice(1))}</small><h1>${hi},<br>${esc((prof.name||prof.username).split(" ")[0])}</h1></div><button data-go="profile" aria-label="Mi perfil">${pic||'<img src="mascota.png" alt="">'}</button></header>
+ <h2>${now.length?"Continúa leyendo":"Tu próxima lectura"}</h2>
+ <div id="l">${now.map(s=>`<section class="panel reading">${cover(s.books)}<div><b>${esc(s.books.title)}</b><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% completado</small><button data-i="${key(s)}">Registrar progreso</button></div></section>`).join("")}</div>
+ ${now.length?"":'<section class="panel center"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
+ <section class="panel meta"><div><small>Tu meta lectora ${y}</small><b>${n} de ${Number(prof.goal)} libros</b><small>${left<=0?"¡La cumpliste! 🎉":left==1?"¡Solo te queda uno!":`Te faltan ${left} libros`}</small></div><div class="pring" style="--q:${q}%"><span>${q}%</span></div></section>
+ <div class="quick">${quick.map(([go,t,d])=>`<button data-go="${go}">${icon(d)}${t}</button>`).join("")}</div>
+ <button class="panel foryou" data-go="foryou"><span><b>Para ti</b><small>Libros que te pueden gustar</small></span><i>›</i></button>
+ ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
- v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped,shelves,battle,foryou:forYou})[b.dataset.go]()))}
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,profile,wishlist,wrapped,shelves,battle,foryou:forYou})[b.dataset.go]()))}
 // Lista de deseos: se eligen libros «quiero leer» y se comparten como mensaje o imagen.
 async function wishCard(title,books){const [logo,pics]=await Promise.all([loadImg("logo.png"),Promise.all(books.slice(0,7).map(coverImg))]);await document.fonts?.ready;
  const make=withPics=>{const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");
