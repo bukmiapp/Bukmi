@@ -304,15 +304,18 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
  const loved=all.filter(s=>s.favorite||Number(s.rating)>=4.5).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,10);
  const badges=[["🌱","Primera historia",read.length>=1,"Termina 1 libro"],["📚","Estante de 5",read.length>=5,"Termina 5 libros"],["🔥","Devoralibros",read.length>=12,"Termina 12 libros"],
   ["✍️","Con opinión",all.some(s=>s.review),"Escribe una reseña"],["⭐","Paladar crítico",rated.length>=10,"Califica 10 libros"],["🏆","Meta cumplida",d.read.length>=prof.goal,`Termina ${Number(prof.goal)} este año`]];
- v.innerHTML=`<header class="cover-head"><div class="avatar">${pic?`<button id="see" aria-label="Ver foto">${pic}</button>`:'<img src="mascota.png" alt="">'}<label aria-label="Cambiar foto de perfil">📷<input id="photo" type="file" accept="image/*"></label></div>
-  <h1>${esc(prof.name||prof.username)}</h1><p>@${esc(prof.username)}${prof.city||prof.country?" · 📍 "+esc([prof.city,prof.country].filter(Boolean).join(", ")):""}</p>${prof.bio?`<p><i>${esc(prof.bio)}</i></p>`:""}
-  ${prof.in_club?`<p class="club">📚 ${prof.club?"Club "+esc(prof.club.replace(/^club\s+/i,"")):"En un club de lectura"}</p>`:""}
-  <div class="fans"><button data-c="followers"><b>${Number(fans.followers)}</b> seguidores</button><button data-c="following"><b>${Number(fans.following)}</b> siguiendo</button><button data-c="all" aria-label="Buscar lectores">＋ Buscar</button></div>${prof.genres?`<div class="tags">${prof.genres.split(", ").map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}</header>
- <div class="stats three">${[[read.length,"leídos"],[d.read.length+"/"+Number(prof.goal),"meta "+year],[average,"promedio"]].map(([n,t])=>`<div><b>${n}</b><small>${t}</small></div>`).join("")}</div>
- ${type?`<button class="persona" id="persona" style="background:${type.color}"><span>${type.emoji}</span><div><small>Mi personalidad lectora</small><b>${type.name}</b></div></button>`:""}
+ const place=[prof.city,prof.country].filter(Boolean).join(", "),goal=Number(prof.goal),done=d.read.length;
+ v.innerHTML=`<header class="me"><div class="avatar">${pic?`<button id="see" aria-label="Ver foto">${pic}</button>`:'<img src="mascota.png" alt="">'}<label aria-label="Cambiar foto de perfil">📷<input id="photo" type="file" accept="image/*"></label></div>
+  <div><h1>${esc(prof.name||prof.username)}</h1><small>@${esc(prof.username)}${place?" · "+esc(place):""}</small></div></header>
+ ${prof.bio?`<p class="bio">${esc(prof.bio)}</p>`:""}
+ ${prof.in_club?`<p class="club">📚 ${prof.club?"Club "+esc(prof.club.replace(/^club\s+/i,"")):"En un club de lectura"}</p>`:""}
+ <div class="panel trio"><button data-c="followers"><b>${Number(fans.followers)}</b>seguidores</button><button data-c="following"><b>${Number(fans.following)}</b>siguiendo</button><div><b>${read.length}</b>leídos</div></div>
+ <div class="row acts"><button class="go" id="edit">Editar perfil</button><button data-c="all">Buscar lectores</button></div>
+ ${prof.genres?`<p class="likes">${prof.genres.split(", ").map(esc).join("  ·  ")}</p>`:""}
+ <div class="duo"><section class="panel"><small>Meta ${year}</small><b>${done} de ${goal}</b><progress max="${goal}" value="${Math.min(done,goal)}"></progress></section><section class="panel"><small>Mi promedio</small><b>★ ${average}</b><small>${rated.length} calificados</small></section></div>
+ ${type?`<button class="panel persona" id="persona" style="--c:${type.color}"><span>${type.emoji}</span><div><small>Mi personalidad lectora</small><b>${type.name}</b></div></button>`:""}
  ${loved.length?`<h2>Mis amores ♥</h2><div class="shelf">${loved.map((s,i)=>`<button class="mini" data-i="${i}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):"♥"}</small></button>`).join("")}</div>`:""}
- <h2>Mis logros</h2><div class="badges">${badges.map(([e,n,got,how])=>`<div class="${got?"got":""}"><span>${e}</span><b>${n}</b><small>${got?"¡Conseguido!":how}</small></div>`).join("")}</div>
- <button class="go" id="edit">✏️ Editar perfil</button>`;
+ <h2>Mis logros</h2><div class="badges">${badges.map(([e,n,got,how])=>`<div class="${got?"got":""}"><span>${e}</span><b>${n}</b><small>${got?"¡Conseguido!":how}</small></div>`).join("")}</div>`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(loved[b.dataset.i])));
  if($("persona"))$("persona").onclick=run(()=>wrapped(year));
  v.querySelectorAll("[data-c]").forEach(b=>b.onclick=run(()=>community(b.dataset.c)));
