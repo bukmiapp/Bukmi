@@ -119,9 +119,13 @@ async function home(){nav("home");last=home;const all=await mine();
  const quick=[["wishlist","Deseos",'<path d="M4 11h16v10H4zM2 7h20v4H2zM12 7v14M12 7C9 7 7 6 7 4.500C7 2 11 2 12 7c1-5 5-5 5-2.500C17 6 15 7 12 7"/>'],
   ["battle","Batallas",'<path d="M4 4l12 12M20 4L8 16M4 4v3.500M4 4h3.500M20 4v3.500M20 4h-3.500M5 14l5 5M19 14l-5 5M7 17l-3 3M17 17l3 3"/>'],
   ["shelves","Librería",ICON.library],["wrapped","Mi año",'<path d="M5 21v-8M12 21V4M19 21v-12"/>']];
+ // Diciembre y enero son la temporada del resumen: banner grande con las portadas del año.
+ const month=new Date().getMonth(),season=String(month==0?y-1:y),done=read.filter(s=>s.finished?.startsWith(season)),miss=MIN_BOOKS-done.length;
+ const covers=done.filter(s=>coverSrc(s.books)).slice(0,4).map(s=>cover(s.books)),peek=covers.join("")+"<i></i>".repeat(4-covers.length);
+ const banner=(month==11||(month==0&&miss<=0))?`<button class="season" id="season"><span class="fan" aria-hidden="true">${peek}</span><b>✨ ${miss>0?`Tu ${season} en libros te espera`:`Tu ${season} en libros<br>ya está listo`}</b><small>${miss>0?`Agrega ${miss==1?"1 libro leído más":miss+" libros leídos"} para descubrirlo →`:"Descubre tu personalidad lectora →"}</small></button>`:"";
  v.innerHTML=`<header class="hola"><h1>Hola, ${esc((prof.name||prof.username).split(" ")[0])} 👋</h1><button data-go="profile" aria-label="Mi perfil">${pic||'<img src="mascota.png" alt="">'}</button></header>
- ${n<MIN_BOOKS?`<section class="panel unlock"><b>✨ Descubre tu personalidad lectora</b><p>${n?`Llevas ${n} de ${MIN_BOOKS} libros leídos.`:`Agrega ${MIN_BOOKS} libros que hayas leído este año.`}</p><progress max="${MIN_BOOKS}" value="${n}"></progress><button class="go" data-go="search">Agregar un libro que leí</button></section>`
- :!seen(y)?`<section class="panel unlock center"><b>🎉 ¡Tu personalidad lectora está lista!</b><button class="go" data-go="wrapped">Descubrirla</button></section>`:""}
+ ${banner||`${n<MIN_BOOKS?`<section class="panel unlock"><b>✨ Descubre tu personalidad lectora</b><p>${n?`Llevas ${n} de ${MIN_BOOKS} libros leídos.`:`Agrega ${MIN_BOOKS} libros que hayas leído este año.`}</p><progress max="${MIN_BOOKS}" value="${n}"></progress><button class="go" data-go="search">Agregar un libro que leí</button></section>`
+ :!seen(y)?`<section class="panel unlock center"><b>🎉 ¡Tu personalidad lectora está lista!</b><button class="go" data-go="wrapped">Descubrirla</button></section>`:""}`}
  <h2>${now.length?"Continúa leyendo":"Tu próxima lectura"}</h2>
  <div id="l">${now.map(s=>`<section class="panel reading">${cover(s.books)}<div><b>${esc(s.books.title)}</b><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% completado</small><button data-i="${key(s)}">Registrar progreso</button></div></section>`).join("")}</div>
  ${now.length?"":'<section class="panel center"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
@@ -130,6 +134,7 @@ async function home(){nav("home");last=home;const all=await mine();
  <button class="panel foryou" data-go="foryou"><span><b>Para ti</b><small>Libros que te pueden gustar</small></span><i>›</i></button>
  ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
+ if($("season"))$("season").onclick=run(()=>miss>0?search():wrapped(season));
  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,profile,wishlist,wrapped,shelves,battle,foryou:forYou})[b.dataset.go]()))}
 // Lista de deseos: se eligen libros «quiero leer» y se comparten como mensaje o imagen.
 async function wishCard(title,books){const [logo,pics]=await Promise.all([loadImg("logo.png"),Promise.all(books.slice(0,7).map(coverImg))]);await document.fonts?.ready;
