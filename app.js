@@ -58,9 +58,22 @@ const mine=async()=>ok(await sb.from("shelves").select("*, books(*)").eq("user_i
 const pct=s=>{const t=s.pages||s.books.pages;return t?Math.min(100,Math.round(100*s.page/t)):0};
 async function list(rows){const gen=await ratings(rows.map(s=>s.books));const box=v.querySelector("#l");if(!box)return;box.innerHTML=rows.map((s,i)=>`<button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · Tu nota: "+esc(String(s.rating).replace(".",",")):""}</small>${gen[s.books.work_key]?`<br><small>${general(gen[s.books.work_key])}</small>`:""}${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button>`).join("");
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])))}
-async function home(){nav("home");const all=await mine(),now=all.filter(s=>s.status=="leyendo"),y=String(new Date().getFullYear()),n=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(y)).length;
- const pic=await face(56);
- v.innerHTML=`${pic}<h1>Hola, ${esc(prof.name||prof.username)}</h1><div class="card">Meta ${y}: ${n} de ${prof.goal}<progress max="${prof.goal}" value="${n}"></progress></div>${n>=prof.goal?mascot("¡Meta cumplida!","celebra"):""}<h2>Estás leyendo</h2><div id="l"></div>${now.length?"":mascot("Elige tu próxima historia en Buscar.")}`;list(now)}
+async function home(){nav("home");const all=await mine();
+ const by=k=>all.filter(s=>s.status==k),now=by("leyendo"),read=by("leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||""))),want=by("quiero");
+ const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal)),h=new Date().getHours();
+ const hi=h<6||h>=20?"Buenas noches":h<12?"Buenos días":"Buenas tardes",pic=await face(58),rows=[];
+ const key=s=>rows.push(s)-1;
+ const tile=s=>`<button class="mini" data-i="${key(s)}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):esc(s.books.title)}</small></button>`;
+ const shelf=(title,list)=>list.length?`<h2>${title}</h2><div class="shelf">${list.slice(0,12).map(tile).join("")}</div>`:"";
+ v.innerHTML=`<header class="top">${pic||'<img src="mascota.png" alt="" width="58">'}<div><small>${hi},</small><h1>${esc(prof.name||prof.username)}</h1></div></header>
+ <section class="goal"><div class="ring" style="--q:${q}%"><span><b>${n}</b>de ${Number(prof.goal)}</span></div><div><b>Tu meta ${y}</b><p>${n>=prof.goal?"¡La cumpliste! 🎉":`Te faltan ${prof.goal-n} ${prof.goal-n==1?"libro":"libros"}`}</p></div><img src="${n>=prof.goal?"celebra":"mascota"}.png" alt=""></section>
+ <h2>Estás leyendo</h2><div id="l">${now.map(s=>`<button class="card book now" data-i="${key(s)}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% · Toca para actualizar</small></div></button>`).join("")}</div>
+ ${now.length?"":'<section class="card center"><img src="duerme.png" alt="" width="110"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
+ <div class="tiles">${[[read.length,"leídos","📚"],[want.length,"por leer","🔖"],[all.filter(s=>s.favorite).length,"favoritos","♥"]].map(([c,t,e])=>`<button data-go="library"><span>${e}</span><b>${c}</b><small>${t}</small></button>`).join("")}</div>
+ ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}
+ <button class="go" data-go="search">+ Agregar un libro</button>`;
+ v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library})[b.dataset.go]()))}
 async function library(f="todos"){nav("library");const all=await mine();
  v.innerHTML=`<h1>Mi biblioteca</h1><select id="f">${Object.entries({todos:"Todos",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
  $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||s.status==f))}

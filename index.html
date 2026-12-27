@@ -46,6 +46,16 @@ input[type=range]{padding:0;border:0;background:none;accent-color:#EAAE92;height
 .states input:focus-visible+span,.fav input:focus-visible+span{outline:2px solid #EAAE92}
 textarea{resize:vertical}button.quiet{border:0;background:none;text-decoration:underline;font-size:14px}
 .row>.btn,.row>button{margin:0;align-self:stretch}.btn{display:flex;align-items:center;justify-content:center;border-radius:14px;padding:12px;text-decoration:none;font-weight:700}.wsp{background:var(--acc);color:var(--on)}
+.top{display:flex;gap:12px;align-items:center}.top h1{margin:0;font-size:30px;line-height:1.1}.top>img{border-radius:50%;background:var(--soft)}
+.goal{display:flex;gap:14px;align-items:center;margin:16px 0;padding:18px;border-radius:24px;background:linear-gradient(135deg,#176F76,#0f4f55);color:#F7F5F0}
+.goal>div:nth-child(2){flex:1}.goal p{margin:4px 0}.goal>img{width:74px;background:#E4F0F1;border-radius:18px;padding:4px}
+.ring{width:88px;height:88px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#EAAE92 var(--q),#ffffff33 0)}
+.ring span{width:68px;height:68px;border-radius:50%;background:#135d63;display:grid;place-content:center;text-align:center;font-size:12px}.ring b{font-size:24px;line-height:1}
+.now{background:#F2D6C8;color:#202829}.now .nocover{background:#F7F5F0}
+.tiles button{border:0;margin:0;background:var(--soft);border-radius:16px;padding:10px 4px}.tiles button span,.tiles button small{display:block}
+.shelf{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;border-bottom:8px solid #EAAE92;border-radius:4px}
+.mini{flex:none;width:96px;border:0;background:none;padding:0;margin:0}.mini img,.mini .nocover{width:96px;height:142px;object-fit:cover;border-radius:8px;box-shadow:0 6px 12px #0003}
+.mini .nocover{display:grid;place-content:center;padding:6px;font-size:12px;overflow:hidden}.mini small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 </style></head><body>
 <main><p id="msg" role="status"></p><div id="v">Cargando…</div></main><nav id="nav" hidden></nav>
 <script type="module" src="app.js"></script></body></html>
