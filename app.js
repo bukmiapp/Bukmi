@@ -53,8 +53,8 @@ function auth(mode="in"){
   const email=$("e").value.trim(), redirect=location.origin+location.pathname;
   if(rec){ok(await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect}));return say("Revisa tu correo para cambiar la contraseña.")}
   if(up){const username=$("u").value.trim().toLowerCase();if(!ok(await sb.rpc("username_free",{u:username})))return say("Ese nombre de usuario ya existe.");
-   ok(await sb.auth.signUp({email,password:$("p").value,options:{emailRedirectTo:redirect,data:{username,name:$("n").value,country:$("c").value}}}));
-   return say("Te enviamos un correo. Confírmalo y luego entra.")}
+   const d=ok(await sb.auth.signUp({email,password:$("p").value,options:{emailRedirectTo:redirect,data:{username,name:$("n").value,country:$("c").value}}}));
+   return say(d.session?"¡Bienvenida a Bukmi!":"Te enviamos un correo. Confírmalo y luego entra.")}
   ok(await sb.auth.signInWithPassword({email,password:$("p").value}));
  });
 }
