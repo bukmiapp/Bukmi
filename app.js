@@ -51,9 +51,12 @@ const ICON={home:'<path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/>',search:'<cir
  library:'<path d="M4 4h4v16H4zM8 6h4v14H8zM13.5 6.5l3.8-1 3.7 14-3.8 1zM3 20h18"/>',profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'};
 function nav(k){$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).map(([i,n])=>`<button data-k="${i}" class="${i==k?"on":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]}</svg>${n}</button>`).join("");
  $("nav").querySelectorAll("button").forEach(b=>b.onclick=run(()=>({home,search,library,profile})[b.dataset.k]()))}
+const ratings=async books=>{if(!books.length)return{};const {data}=await sb.rpc("book_ratings",{keys:books.map(b=>b.work_key)});
+ return Object.fromEntries((data||[]).map(r=>[r.work_key,r]))};
+const general=r=>r?`★ ${esc(Number(r.average).toFixed(1).replace(".",","))} en Bukmi (${Number(r.votes)} ${r.votes==1?"calificación":"calificaciones"})`:"";
 const mine=async()=>ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id));
 const pct=s=>{const t=s.pages||s.books.pages;return t?Math.min(100,Math.round(100*s.page/t)):0};
-function list(rows){v.querySelector("#l").innerHTML=rows.map((s,i)=>`<button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · ★ "+esc(String(s.rating).replace(".",",")):""}</small>${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button>`).join("");
+async function list(rows){const gen=await ratings(rows.map(s=>s.books));const box=v.querySelector("#l");if(!box)return;box.innerHTML=rows.map((s,i)=>`<button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · Tu nota: "+esc(String(s.rating).replace(".",",")):""}</small>${gen[s.books.work_key]?`<br><small>${general(gen[s.books.work_key])}</small>`:""}${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button>`).join("");
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])))}
 async function home(){nav("home");const all=await mine(),now=all.filter(s=>s.status=="leyendo"),y=String(new Date().getFullYear()),n=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(y)).length;
  const pic=await face(56);
@@ -87,8 +90,8 @@ function search(){nav("search");
  <h2>¿No aparece?</h2><form id="m">${field("t","Título","text","","required maxlength=300")}${field("au","Autor")}<button>Agregar a mano</button></form><p><small>Catálogos: Google Books, Apple Books y Open Library.</small></p>`;
  $("m").onsubmit=run(()=>add({work_key:"manual:"+crypto.randomUUID(),title:$("t").value.trim(),author:$("au").value.trim()}));
  $("f").onsubmit=run(async()=>{$("r").textContent="Buscando…";
-  const found=await findBooks($("q").value.trim());
-  $("r").innerHTML=found.map((b,i)=>`<button class="card book" data-i="${i}">${cover(b)}<div><b>${esc(b.title)}</b><br>${esc(b.author)}<br><small>Agregar</small></div></button>`).join("")||"<p>Sin resultados.</p>";
+  const found=await findBooks($("q").value.trim()),gen=await ratings(found);
+  $("r").innerHTML=found.map((b,i)=>`<button class="card book" data-i="${i}">${cover(b)}<div><b>${esc(b.title)}</b><br>${esc(b.author)}<br>${gen[b.work_key]?`<small>${general(gen[b.work_key])}</small><br>`:""}<small>Agregar</small></div></button>`).join("")||"<p>Sin resultados.</p>";
   $("r").querySelectorAll("[data-i]").forEach(e=>e.onclick=run(()=>add(found[e.dataset.i])))});
 }
 async function add(b){
@@ -100,9 +103,11 @@ async function add(b){
 }
 async function detail(s){nav("library");const b=s.books;
  const st=ok(await sb.rpc("book_stats",{b:b.id}))[0];
+ const gen=(await ratings([b]))[b.work_key];
  const note=ok(await sb.from("notes").select("body").eq("user_id",me.id).eq("book_id",b.id).maybeSingle());
  v.innerHTML=`<div class="card book">${cover(b)}<div><h2>${esc(b.title)}</h2>${esc(b.author)}</div></div>
- <div class="card">En Bukmi: ${st.reading} leyendo · ${st.finished} lo leyeron · ${st.wanted} quieren leerlo${st.average?" · ★ "+esc(String(st.average).replace(".",",")):""}</div>
+ <div class="card">En Bukmi: ${st.reading} leyendo · ${st.finished} lo leyeron · ${st.wanted} quieren leerlo</div>
+ <div class="card"><b>${gen?general(gen):"Todavía sin calificaciones. ¡Pon la primera!"}</b></div>
  <form id="f"><label>Estado<select id="s">${Object.entries(EST).map(([k,n])=>`<option value="${k}" ${k==s.status?"selected":""}>${n}</option>`).join("")}</select></label>
  ${field("pg","Página actual","number",s.page,"min=0")}${field("tp","Páginas totales","number",s.pages||b.pages||"","min=1 max=20000")}
  ${field("st","Inicio","date",s.started||"")}${field("en","Término","date",s.finished||"")}
