@@ -7,7 +7,8 @@ const EST={quiero:"Quiero leer",leyendo:"Estoy leyendo",leido:"Leído",abandonad
 const GENRES=["Novela","Romance","Thriller","Policial","Fantasía","Ciencia ficción","Terror","Histórica","Juvenil","Clásicos","Poesía","Biografía","No ficción","Autoayuda","Cómic y manga"];
 const field=(id,label,type="text",val="",extra="")=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
 const mascot=(t,p="mascota")=>`<div class="brand"><img src="${p}.png" alt="" style="max-width:150px"><p>${t}</p></div>`;
-const cover=b=>Number(b.cover_id)>0?`<img src="https://covers.openlibrary.org/b/id/${Number(b.cover_id)}-M.jpg" alt="">`:`<div class="nocover"></div>`;
+const coverSrc=b=>/^https:\/\/(books\.google\.com|[a-z0-9-]+\.mzstatic\.com)\//.test(b.cover_url||"")?b.cover_url:Number(b.cover_id)>0?`https://covers.openlibrary.org/b/id/${Number(b.cover_id)}-M.jpg`:"";
+const cover=b=>coverSrc(b)?`<img src="${esc(coverSrc(b))}" alt="">`:`<div class="nocover"></div>`;
 if(!SUPABASE_URL.startsWith("https://")){v.innerHTML=mascot("Falta conectar la base de datos. Sigue la guía y completa config.js.","duerme");throw 0}
 const sb=createClient(SUPABASE_URL,SUPABASE_KEY);
 let me=null, prof=null;
@@ -58,14 +59,33 @@ async function home(){nav("home");const all=await mine(),now=all.filter(s=>s.sta
 async function library(f="todos"){nav("library");const all=await mine();
  v.innerHTML=`<h1>Mi biblioteca</h1><select id="f">${Object.entries({todos:"Todos",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
  $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||s.status==f))}
+const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\(.*?\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const pagesOk=n=>n>0&&n<=20000?Math.round(n):null;
+const getJson=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout?.(8000)});if(!r.ok)throw new Error(r.status);return r.json()};
+const book=(work_key,title,author,extra)=>({work_key,title:String(title||"").slice(0,300),author:String(author||"").slice(0,200),...extra});
+const sources=[
+ async(q,isbn)=>((await getJson("https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&q="+encodeURIComponent(isbn?"isbn:"+isbn:q))).items||[]).map(({id,volumeInfo:i})=>
+  book("g:"+id,i.title,i.authors?.[0],{pages:pagesOk(i.pageCount),cover_url:i.imageLinks?.thumbnail?.replace(/^http:/,"https:")||null})),
+ async(q,isbn)=>isbn?[]:(await getJson("https://itunes.apple.com/search?media=ebook&country=cl&limit=15&term="+encodeURIComponent(q))).results.map(i=>
+  book("a:"+i.trackId,i.trackName,i.artistName,{cover_url:i.artworkUrl100?.replace("100x100","300x300")||null})),
+ async q=>(await getJson("https://openlibrary.org/search.json?limit=20&lang=es&fields=key,title,author_name,cover_i,number_of_pages_median,editions,editions.title,editions.cover_i&q="+encodeURIComponent(q))).docs.map(d=>
+  book(d.key,d.editions?.docs?.[0]?.title||d.title,d.author_name?.[0],{cover_id:d.editions?.docs?.[0]?.cover_i||d.cover_i||null,pages:pagesOk(d.number_of_pages_median)}))];
+async function findBooks(q){
+ const digits=q.replace(/[\s-]/g,""), isbn=/^(\d{13}|\d{9}[\dXx])$/.test(digits)?digits:"";
+ const got=await Promise.allSettled(sources.map(f=>f(q,isbn)));
+ if(got.every(g=>g.status=="rejected"))throw new Error("Los catálogos no respondieron");
+ const seen=new Map();
+ for(const b of got.flatMap(g=>g.value||[])){if(!b.title)continue;const k=norm(b.title)+"|"+norm(b.author),old=seen.get(k);
+  if(!old||(!coverSrc(old)&&coverSrc(b)))seen.set(k,b)}
+ const hit=b=>norm(b.title).includes(norm(q))?0:1;
+ return [...seen.values()].sort((a,b)=>hit(a)-hit(b)).slice(0,25);
+}
 function search(){nav("search");
  v.innerHTML=`<h1>Buscar libros</h1><form id="f">${field("q","Título, autor o ISBN","search","","required")}<button class="go">Buscar</button></form><div id="r"></div>
- <h2>¿No aparece?</h2><form id="m">${field("t","Título","text","","required maxlength=300")}${field("au","Autor")}<button>Agregar a mano</button></form><p><small>Catálogo: Open Library.</small></p>`;
+ <h2>¿No aparece?</h2><form id="m">${field("t","Título","text","","required maxlength=300")}${field("au","Autor")}<button>Agregar a mano</button></form><p><small>Catálogos: Google Books, Apple Books y Open Library.</small></p>`;
  $("m").onsubmit=run(()=>add({work_key:"manual:"+crypto.randomUUID(),title:$("t").value.trim(),author:$("au").value.trim()}));
  $("f").onsubmit=run(async()=>{$("r").textContent="Buscando…";
-  const res=await fetch("https://openlibrary.org/search.json?limit=20&lang=es&fields=key,title,author_name,cover_i,number_of_pages_median,editions,editions.title,editions.cover_i&q="+encodeURIComponent($("q").value));
-  if(!res.ok)throw new Error("El catálogo no respondió");
-  const found=(await res.json()).docs.map(d=>({work_key:d.key,title:(d.editions?.docs?.[0]?.title||d.title).slice(0,300),author:(d.author_name?.[0]||"").slice(0,200),cover_id:d.editions?.docs?.[0]?.cover_i||d.cover_i||null,pages:d.number_of_pages_median>0&&d.number_of_pages_median<=20000?d.number_of_pages_median:null}));
+  const found=await findBooks($("q").value.trim());
   $("r").innerHTML=found.map((b,i)=>`<button class="card book" data-i="${i}">${cover(b)}<div><b>${esc(b.title)}</b><br>${esc(b.author)}<br><small>Agregar</small></div></button>`).join("")||"<p>Sin resultados.</p>";
   $("r").querySelectorAll("[data-i]").forEach(e=>e.onclick=run(()=>add(found[e.dataset.i])))});
 }
