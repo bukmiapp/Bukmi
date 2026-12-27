@@ -154,3 +154,27 @@ function record(view,paint,name){
 }
 export const typeVideo=(view,data,year,logo,theme)=>record(view,(x,s)=>paintType(x,data,year,logo,s,theme),"bukmi-personalidad.mp4");
 export const yearVideo=(view,data,year,covers,logo)=>record(view,(x,s)=>paintYear(x,data,year,covers,logo,s),`bukmi-mi-${year}.mp4`);
+
+// "Acabo de terminar": la historia de un libro, con su portada difuminada de fondo.
+// Safari no tiene desenfoque en canvas, así que se difumina achicando la portada y volviendo a agrandarla.
+const soft=new WeakMap();
+function blurred(img){if(!soft.has(img)){const step=(src,w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(src,0,0,w,h);return c};
+ soft.set(img,step(step(step(img,18,32),54,96),162,288))}return soft.get(img)}
+function paintFinish(x,book,logo,s=99){
+ const still=s>=99,m=still?0:s;x.textAlign="center";x.fillStyle="#6D1F33";x.fillRect(0,0,W,H);
+ if(book.img){const k=1.08+Math.sin(m*.6)*.05;x.drawImage(blurred(book.img),(W-W*k)/2,(H-H*k)/2,W*k,H*k);x.fillStyle="#1B101899";x.fillRect(0,0,W,H)}
+ show(x,s,0,()=>{x.fillStyle="#F7F5F0";x.font=sans(40,"700");x.fillText("A C A B O   D E   T E R M I N A R",540,145,960)},-40);
+ const up=ease(s,.2,.9),float=still?0:Math.sin(m*1.9)*10;
+ if(up){x.save();x.globalAlpha=up;x.shadowColor="#0009";x.shadowBlur=60;x.shadowOffsetY=28;drawCover(x,book.img,book.title,260,220+(1-up)*260+float,560,840);x.restore()}
+ let y=1160;show(x,s,.9,()=>{x.fillStyle="#F7F5F0";x.font=serif(70);y=wrap(x,book.title,540,1160,2,78)},30);
+ x.font=serif(70);const author=y>1160?y-12:x.measureText(book.title).width>940?1304:1226;
+ show(x,s,1.2,()=>{x.fillStyle="#F7F5F0cc";x.font=sans(42);x.fillText(book.author,540,author,900)},30);
+ if(book.rating){const n=Number(book.rating),fill=n*ease(s,1.5,1.2);
+  x.font="92px serif";x.textAlign="left";const w=x.measureText("★★★★★").width,left=540-w/2;
+  x.fillStyle="#ffffff40";x.fillText("★★★★★",left,1435);x.save();x.beginPath();x.rect(left,1340,w*fill/5,130);x.clip();x.fillStyle="#EAAE92";x.fillText("★★★★★",left,1435);x.restore();x.textAlign="center"}
+ if(book.word){const p=ease(s,2.6,.5);if(p){x.save();x.globalAlpha=p;const bounce=still?1:1+(1-p)*.5+Math.sin(m*3)*.015;x.translate(540,book.rating?1560:1480);x.rotate(-.035);x.scale(bounce,bounce);
+  x.font=serif(66);const w=Math.min(940,x.measureText(book.word).width+100);x.fillStyle="#F0EEE9";x.beginPath();x.roundRect?.(-w/2,-62,w,124,62);x.fill();x.fillStyle="#6D1F33";x.fillText(book.word,0,23,w-60);x.restore()}}
+ footer(x,logo);
+}
+export async function finishCard(book,logo){const [c,x]=canvas("#6D1F33");paintFinish(x,book,logo);return toFile(c,"bukmi-terminado.png")}
+export const finishVideo=(view,book,logo)=>record(view,(x,s)=>paintFinish(x,book,logo,s),"bukmi-terminado.mp4");

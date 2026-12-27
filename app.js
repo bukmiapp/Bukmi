@@ -1,6 +1,6 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import {SUPABASE_URL,SUPABASE_KEY,GOOGLE} from "./config.js";
-import {summary,yearCard,typeCard,typeVideo,yearVideo,THEMES,lookupGenre,FORMATS} from "./resumen.js";
+import {summary,yearCard,typeCard,typeVideo,yearVideo,finishCard,finishVideo,THEMES,lookupGenre,FORMATS} from "./resumen.js";
 import * as juegos from "./juegos.js";
 import * as social from "./social.js";
 const $=i=>document.getElementById(i), v=$("v");
@@ -308,7 +308,7 @@ async function detail(s){nav("library");back();const b=s.books;
  const note0=Number(s.rating)||0;
  v.innerHTML=`<div class="hero">${cover(b)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p><p class="gen">${gen?general(gen):"Todavía sin calificaciones. ¡Pon la primera!"}</p></div>
  <div class="tiles">${[[ST.leyendo,st.reading,"leyendo"],[ST.leido,st.finished,"lo leyeron"],[ST.quiero,st.wanted,"lo quieren"]].map(([d,n,t])=>`<div>${svg(d)}<b>${Number(n)}</b><small>${t}</small></div>`).join("")}</div>
- <section class="card"><h3>💌 Recomendar este libro</h3><div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div></section>
+ ${s.status=="leido"?'<button type="button" class="go" id="story-btn">✨ Crear mi historia de este libro</button>':""}<section class="card"><h3>💌 Recomendar este libro</h3><div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div></section>
  <form id="f">
  <h3>¿En qué vas?</h3><div class="states">${Object.entries(EST).map(([k,n])=>`<label><input type="radio" name="s" value="${k}" ${k==s.status?"checked":""}><span>${svg(ST[k])}${n}</span></label>`).join("")}</div>
  <section class="card" id="sec-fm"><h3>¿En qué formato?</h3><div class="states three">${Object.entries(FORMATS).map(([k,f])=>`<label><input type="radio" name="fm" value="${k}" ${k==s.format?"checked":""}><span><i>${f.emoji}</i>${f.name}</span></label>`).join("")}</div></section>
@@ -331,8 +331,33 @@ async function detail(s){nav("library");back();const b=s.books;
   const status=v.querySelector("[name=s]:checked").value,finishedNow=status=="leido"&&s.status!="leido";
   ok(await sb.from("shelves").update({status,format:v.querySelector("[name=fm]:checked")?.value||"",page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating,favorite:$("fa").checked,review:$("rv").value}).eq("user_id",me.id).eq("book_id",b.id));
   ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value}));
-  await library();if(finishedNow)v.insertAdjacentHTML("afterbegin",mascot("¡Terminaste una historia!","celebra"));else say("Guardado.")});
+  if(finishedNow)return finished(b.id,true);await library();say("Guardado.")});
+ if($("story-btn"))$("story-btn").onclick=run(()=>finished(b.id));
  $("del").onclick=run(async()=>{if(!confirm("¿Quitar este libro y tu diario sobre él?"))return;ok(await sb.from("shelves").delete().eq("user_id",me.id).eq("book_id",b.id));await library()});
+}
+// Historia para compartir cuando terminas un libro.
+const WORDS=["Me destruyó 😭","Obsesión total 🔥","Me encantó 💘","No pude soltarlo","Me dejó pensando","Meh 😐"];
+async function finished(bookId,isNew){nav("library");
+ const s=ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id).eq("book_id",bookId).single());
+ back(()=>detail(s));
+ v.innerHTML=`<h1 class="center">${isNew?"¡Terminaste un libro! 🎉":"Tu historia ✨"}</h1><p class="center">¿Qué te pareció en pocas palabras?</p>
+ <div class="chips words">${WORDS.map((w,i)=>`<label><input type="radio" name="word" value="${esc(w)}" ${i==2?"checked":""}><span>${esc(w)}</span></label>`).join("")}</div>
+ <input id="own" maxlength="28" placeholder="O escríbelo con tus palabras" aria-label="Tu frase">
+ <canvas id="story" class="preview" role="img" aria-label="Tarjeta del libro que terminaste"></canvas><button id="fv" class="go" disabled>Grabando video…</button><button id="fp" class="link" disabled>Preparando imagen…</button>
+ ${s.rating?"":'<p class="center"><small>Ponle estrellas al libro y aparecerán en tu historia.</small></p>'}<button id="done">Listo</button>`;
+ $("done").onclick=run(library);
+ const title=v.querySelector("h1"),assets=Promise.all([coverImg(s.books),loadImg("logo.png"),document.fonts?.ready]);
+ const make=async()=>{const old=$("story"),view=old.cloneNode(),fv=$("fv"),fp=$("fp");old.replaceWith(view);
+  [[fv,"Grabando video…"],[fp,"Preparando imagen…"]].forEach(([b,t])=>{b.hidden=false;b.disabled=true;b.onclick=null;b.textContent=t});
+  const [img,logo]=await assets;if(!view.isConnected)return;
+  const book={title:s.books.title,author:s.books.author,rating:s.rating,img,word:$("own").value.trim()||v.querySelector("[name=word]:checked")?.value||""};
+  const msg=`Acabo de terminar «${s.books.title}» 📚`;
+  finishCard(book,logo).then(f=>{if(view.isConnected)shareBtn(fp,Promise.resolve(f),msg,"Compartir como foto")});
+  const video=await finishVideo(view,book,logo);if(!view.isConnected)return;
+  if(video)shareBtn(fv,Promise.resolve(video),msg,"Compartir video ✨");else fv.hidden=true};
+ v.querySelectorAll("[name=word]").forEach(r=>r.onchange=run(()=>{$("own").value="";return make()}));
+ $("own").onchange=run(()=>{v.querySelectorAll("[name=word]").forEach(r=>r.checked=false);return make()});
+ if(title.isConnected)make().catch(()=>{});
 }
 async function profile(){nav("profile");last=profile;const [all,pic,counted]=await Promise.all([mine(),face(120),sb.rpc("social_counts",{u:me.id})]);
  const fans=counted.data?.[0]||{followers:0,following:0};
