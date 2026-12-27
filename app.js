@@ -410,6 +410,16 @@ async function finished(bookId,isNew){nav("library");
  $("own").onchange=run(()=>{v.querySelectorAll("[name=word]").forEach(r=>r.checked=false);return make()});
  if(title.isConnected)make().catch(()=>{});
 }
+// Cifras de la app para su dueña. La base de datos solo las entrega a esa cuenta, y nunca con nombres.
+const ADMIN="69ebf910-4119-415d-b2b6-e63afcce0041";
+async function adminPanel(){const d=ok(await sb.rpc("admin_stats"));back(profile);toTop();
+ const stat=(n,t)=>`<div><b>${Number(n)}</b><small>${t}</small></div>`;
+ v.innerHTML=`<h1>Panel Bukmi 📊</h1><h2>Cuentas</h2><div class="tiles">${stat(d.accounts,"en total")}${stat(d.today,"nuevas hoy")}${stat(d.week,"en 7 días")}</div>
+ <h2>Uso</h2><div class="tiles">${stat(d.with_books,"con libros")}${stat(d.active,"activas 7 días")}${stat(d.saved,"libros guardados")}</div>
+ <p class="center"><small>${Number(d.read)} marcados como leídos.</small></p>
+ <h2>Libros más agregados</h2>${d.top.length?d.top.map(t=>`<p class="card"><b>${esc(t.title)}</b><br><small>${Number(t.readers)} personas</small></p>`).join(""):"<p>Todavía ningún libro se repite entre personas.</p>"}
+ <p class="center"><small>Solo tú ves este panel. Muestra cifras, sin nombres.</small></p><button type="button" id="again">Actualizar</button>`;
+ $("again").onclick=run(adminPanel)}
 async function profile(){nav("profile");last=profile;const [all,pic,counted]=await Promise.all([mine(),face(120),sb.rpc("social_counts",{u:me.id})]);
  const fans=counted.data?.[0]||{followers:0,following:0};
  const year=String(new Date().getFullYear()),d=summary(all,year),type=d.type||summary(all,String(year-1)).type,read=all.filter(s=>s.status=="leido"),rated=read.filter(s=>s.rating);
@@ -423,7 +433,7 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
  ${prof.bio?`<p class="bio">${esc(prof.bio)}</p>`:""}
  ${prof.in_club?`<p class="club">📚 ${prof.club_founder?"Fundadora "+(prof.club?"del Club "+esc(prof.club.replace(/^club\s+/i,"")):"de un club de lectura"):prof.club?"Club "+esc(prof.club.replace(/^club\s+/i,"")):"En un club de lectura"}</p>`:""}
  <div class="panel trio"><button data-c="followers"><b>${Number(fans.followers)}</b>seguidores</button><button data-c="following"><b>${Number(fans.following)}</b>siguiendo</button><div><b>${read.length}</b>leídos</div></div>
- <div class="row acts"><button class="go" id="edit">Editar perfil</button><button data-c="all">Buscar lectores</button></div>
+ <div class="row acts"><button class="go" id="edit">Editar perfil</button><button data-c="all">Buscar lectores</button></div>${me.id==ADMIN?'<button type="button" id="admin">📊 Panel Bukmi</button>':""}
  ${prof.genres?`<p class="likes">${prof.genres.split(", ").map(esc).join("  ·  ")}</p>`:""}
  <div class="duo"><section class="panel"><small>Meta ${year}</small><b>${done} de ${goal}</b><progress max="${goal}" value="${Math.min(done,goal)}"></progress></section><section class="panel"><small>Mi promedio</small><b>★ ${average}</b><small>${rated.length} calificados</small></section></div>
  ${type?`<button class="panel persona" id="persona" style="--c:${type.color}"><span>${type.emoji}</span><div><small>Mi personalidad lectora</small><b>${type.name}</b></div></button>`:""}
@@ -433,6 +443,7 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
  if($("persona"))$("persona").onclick=run(()=>wrapped(year));
  v.querySelectorAll("[data-c]").forEach(b=>b.onclick=run(()=>community(b.dataset.c)));
  $("edit").onclick=run(async()=>editProfile());
+ if($("admin"))$("admin").onclick=run(adminPanel);
  if($("see"))$("see").onclick=()=>{const o=document.createElement("button");o.className="viewer";o.setAttribute("aria-label","Cerrar foto");const img=$("see").querySelector("img").cloneNode();img.removeAttribute("style");o.append(img);o.onclick=()=>o.remove();document.body.append(o)};
  $("photo").onchange=run(async()=>{const file=$("photo").files[0];if(!file)return;
   await cropper(file,async blob=>{say("Subiendo foto…");const old=prof.avatar,path=`${me.id}/${Date.now()}.jpg`;
