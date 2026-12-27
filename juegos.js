@@ -4,49 +4,63 @@ const SW=1000,TOP=110,INK=["#176F76","#6D1F33","#4F55B0","#D9804E","#2A2020","#9
 const hash=t=>[...String(t)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const box=(x,color,l,t,w,h,r=0)=>{x.fillStyle=color;x.beginPath();x.roundRect?x.roundRect(l,t,w,h,r):x.rect(l,t,w,h);x.fill()};
 const vgrad=(x,t,b,a,z)=>{const g=x.createLinearGradient(0,t,0,b);g.addColorStop(0,a);g.addColorStop(1,z);return g};
+const poly=(x,color,pts)=>{x.fillStyle=color;x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.fill()};
 const glow=(x,cx,cy,r,color)=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+"00");x.fillStyle=g;x.fillRect(cx-r,cy-r,r*2,r*2)};
-// Elige el número de repisas que deja las portadas más grandes sin salirse del mueble.
-// Si no caben lado a lado, se sobreponen un poco, como apoyadas unas en otras.
-function layout(n,H){const inner=860,area=H-TOP-40;let best;
- for(let r=n>30?5:n>12?4:n>6?3:2;r<=10;r++){const row=area/r,per=Math.max(1,Math.ceil(n/r));let h=Math.min(row-44,450),w=h*2/3;
-  const need=per*(w+14)-14,step=need<=inner?w+14:(inner-w)/(per-1||1),seen=Math.min(1,step/w);
-  if(seen<.45&&r<10)continue;const score=w*Math.min(1,seen+.15);
-  if(!best||score>best.score)best={r,row,per,w,h,step,score}}
+// Elige columnas y repisas para que las portadas queden lo más grandes posible y todo quepa.
+function layout(n,H){const area=H-TOP-30;let best;
+ for(let c=3;c<=9;c++){const r=Math.max(4,Math.ceil((n+(n<30?2:0))/c)),row=area/r,h=Math.min(row-34,(880/c-34)*1.5);
+  if(!best||h>best.h+1)best={c,r,row,h,w:h/1.5,cell:880/c}}
  return best}
-// Portada dibujada cuando el libro no trae imagen.
-function blank(x,b,l,t,w,h){const color=INK[hash(b.title)%INK.length];box(x,color,l,t,w,h,5);
- x.strokeStyle="#FBF3E666";x.lineWidth=2;x.strokeRect(l+w*.09,t+w*.09,w*.82,h-w*.18);
- const size=Math.max(13,w*.13),lines=[""];x.font=`${size}px 'DM Serif Display',serif`;x.fillStyle="#FBF3E6";x.textAlign="center";x.textBaseline="middle";
- for(const word of b.title.replace(/\(.*?\)/g,"").trim().split(/\s+/)){const next=(lines.at(-1)+" "+word).trim();if(x.measureText(next).width<=w*.72||!lines.at(-1))lines[lines.length-1]=next;else lines.push(word)}
- lines.slice(0,5).forEach((line,i,all)=>x.fillText(line,l+w/2,t+h/2+(i-(all.length-1)/2)*size*1.2,w*.74))}
-function book(x,p){const {l,t,w,h,img,s,tilt}=p;x.save();
- x.translate(l+w/2,t+h);x.rotate(tilt);const a=-w/2,b=-h;
- x.save();x.shadowColor="#000a";x.shadowBlur=18;x.shadowOffsetX=9;x.shadowOffsetY=6;box(x,"#F6E7DA",a,b,w,h,5);x.restore();
- // canto de las páginas, para que se vea como un libro y no como una foto
- box(x,"#FBF1DF",a+w-2,b+4,w*.05+2,h-6,2);x.fillStyle="#00000018";for(let y=b+8;y<-6;y+=7)x.fillRect(a+w,y,w*.05,2);
- if(img){const k=Math.max(w/img.width,h/img.height),sw=w/k,sh=h/k;x.save();x.beginPath();x.roundRect?x.roundRect(a,b,w,h,5):x.rect(a,b,w,h);x.clip();x.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,a,b,w,h);x.restore()}
- else blank(x,s.books,a,b,w,h);
- box(x,"#ffffff38",a+w*.05,b,Math.max(2,w*.025),h);box(x,"#00000030",a,b,w*.035,h);
- if(s.favorite){const r=Math.max(13,w*.13);x.fillStyle="#4A1423";x.beginPath();x.arc(a+w-r,b+r,r,0,7);x.fill();x.fillStyle="#FF8FA8";x.textAlign="center";x.textBaseline="middle";x.font=`${r*1.4}px sans-serif`;x.fillText("♥",a+w-r,b+r+1)}
- x.restore()}
-function lights(x){for(const [y,dip,n] of [[14,62,13]]){x.strokeStyle="#1d0b10";x.lineWidth=3;x.beginPath();x.moveTo(0,y);for(let i=0;i<4;i++)x.quadraticCurveTo(i*250+125,y+dip,(i+1)*250,y);x.stroke();
- for(let i=0;i<n;i++){const a=i*(SW/n)+34,u=(a%250)/250,b=y+2*u*(1-u)*dip;glow(x,a,b+18,58,"#FFD98Aaa");box(x,"#C99A6B",a-5,b-1,10,8,2);x.fillStyle="#FFEDBC";x.beginPath();x.ellipse(a,b+18,9,14,0,0,7);x.fill()}}}
-function scene(c,list,sel,imgs=new Map(),H=1350){c.width=SW;c.height=H;const x=c.getContext("2d"),g=layout(list.length,H),boxes=[];
- x.fillStyle=vgrad(x,0,H,"#4A1423","#6D1F33");x.fillRect(0,0,SW,H);
- // mueble
- x.save();x.shadowColor="#0009";x.shadowBlur=30;x.shadowOffsetY=12;box(x,"#8A5A3B",24,TOP-20,952,H-TOP+2,22);x.restore();
- box(x,"#3B2119",52,TOP+6,896,g.r*g.row-4,8);
- for(let i=0;i<g.r;i++){const floor=TOP+(i+1)*g.row,base=floor-22,roof=floor-g.row+6;
-  x.fillStyle=vgrad(x,roof,roof+60,"#0008","#0000");x.fillRect(52,roof,896,60);glow(x,500,roof,430,"#FFD98A33");
-  const row=list.slice(i*g.per,(i+1)*g.per),used=row.length?(row.length-1)*g.step+g.w:0,start=500-used/2;
-  const items=row.map((s,j)=>{const last=j==row.length-1&&row.length>1&&row.length<g.per&&used+g.h*.2<850;
-   return {s,img:imgs.get(s),l:start+j*g.step+(last?g.h*.11:0),t:base-g.h-(s===sel?20:0),w:g.w,h:g.h,tilt:last?-.1:0}});
-  items.filter(p=>p.s!==sel).concat(items.filter(p=>p.s===sel)).forEach(p=>book(x,p));
-  items.forEach(p=>boxes.push({s:p.s,x:p.l,y:p.t,w:p===items.at(-1)?p.w:Math.min(p.w,g.step),h:p.h}));
-  box(x,vgrad(x,base,base+10,"#D7A877","#B98556"),52,base,896,10);box(x,vgrad(x,base+10,floor+10,"#94603D","#6E4128"),24,base+10,952,22,3)}
- box(x,"#A87449",12,TOP-32,976,30,10);lights(x);
- return boxes}
-
+// Tapa de cuero para los libros que no traen portada.
+function blank(x,b,l,t,w,h){const color=INK[hash(b.title)%INK.length];box(x,color,l,t,w,h,3);
+ x.strokeStyle="#E9CF9E99";x.lineWidth=Math.max(1,w*.012);x.strokeRect(l+w*.07,t+w*.07,w*.86,h-w*.14);x.strokeRect(l+w*.11,t+w*.11,w*.78,h-w*.22);
+ const size=Math.max(11,w*.13),lines=[""];x.font=`${size}px 'DM Serif Display',serif`;x.fillStyle="#FBF3E6";x.textAlign="center";x.textBaseline="middle";
+ for(const word of b.title.replace(/\(.*?\)/g,"").trim().split(/\s+/)){const next=(lines.at(-1)+" "+word).trim();if(x.measureText(next).width<=w*.7||!lines.at(-1))lines[lines.length-1]=next;else lines.push(word)}
+ lines.slice(0,5).forEach((line,i,all)=>x.fillText(line,l+w/2,t+h/2+(i-(all.length-1)/2)*size*1.2,w*.72))}
+// Libro de tapa dura visto de frente, con el borde de las páginas abajo.
+function book(x,p){const {l,t,w,h,img,s}=p,side=w*.09,page=h*.1,face=h-page;
+ x.save();x.shadowColor="#3b21104d";x.shadowBlur=14;x.shadowOffsetX=8;x.shadowOffsetY=4;box(x,"#4A2C1A",l-side,t,w+side,h,Math.max(4,w*.05));x.restore();
+ box(x,"#E6D3B3",l,t+face,w-2,page-h*.022,page*.35);x.fillStyle="#4A2C1A26";for(let y=t+face+page*.25;y<t+h-page*.3;y+=Math.max(3,page*.24))x.fillRect(l+4,y,w-12,1.5);
+ if(img){const k=Math.max(w/img.width,face/img.height),sw=w/k,sh=face/k;x.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,l,t+h*.015,w,face-h*.015)}
+ else blank(x,s.books,l,t+h*.015,w,face-h*.015);
+ box(x,"#ffffff33",l+w*.035,t+h*.015,Math.max(1.5,w*.018),face-h*.015);
+ if(s.favorite){const r=Math.max(11,w*.13);x.fillStyle="#FBF3E6";x.beginPath();x.arc(l+w-r*.4,t+r*.4,r,0,7);x.fill();x.fillStyle="#C0395B";x.textAlign="center";x.textBaseline="middle";x.font=`${r*1.4}px sans-serif`;x.fillText("♥",l+w-r*.4,t+r*.45)}}
+// Adornos para los espacios libres. Se dibujan en una caja de 100 × 150 apoyada en la repisa.
+const leaf=(x,a,b,r,turn,color="#5E8B4A")=>{x.save();x.translate(a,b);x.rotate(turn);x.fillStyle=color;x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(r*.6,-r*.62,r*1.5,0);x.quadraticCurveTo(r*.6,r*.62,0,0);x.fill();
+ x.strokeStyle="#ffffff40";x.lineWidth=.8;x.beginPath();x.moveTo(0,0);x.lineTo(r*1.2,0);x.stroke();x.restore()};
+const stem=(x,pts,color="#4F7A3E")=>{x.strokeStyle=color;x.lineWidth=2.2;x.beginPath();x.moveTo(pts[0],pts[1]);x.quadraticCurveTo(pts[2],pts[3],pts[4],pts[5]);x.stroke()};
+const DECOR={
+ planta(x){for(const [a,b,turn] of [[-34,-112,-2.6],[-6,-134,-1.75],[28,-120,-.9],[36,-86,-.15],[-36,-80,-3],[10,-96,-1.2],[-18,-92,-2.1]]){stem(x,[0,-50,a*.3,b*.8,a,b]);leaf(x,a,b,19,turn)}
+  poly(x,"#F1D3A8",[[-30,-56],[30,-56],[22,0],[-22,0]]);box(x,"#E2BC8C",-33,-62,66,10,4)},
+ lomos(x){const one=(a,w,h,color,turn=0)=>{x.save();x.translate(a,0);x.rotate(turn);box(x,color,0,-h,w,h,3);box(x,"#F3E2C299",2,-h+12,w-4,4);box(x,"#F3E2C299",2,-20,w-4,4);x.restore()};
+  one(-46,13,104,"#6D1F33");one(-31,17,128,"#D29A45");one(-12,19,116,"#176F76");one(9,13,98,"#8E6B9C");one(26,14,104,"#5B3650",.22)},
+ marco(x){x.save();x.translate(-8,0);box(x,"#F6E7DA",-34,-96,62,96,4);box(x,"#85CED1",-27,-89,48,72);x.fillStyle="#2E5960";x.beginPath();x.moveTo(-27,-17);x.lineTo(-10,-52);x.lineTo(4,-30);x.lineTo(12,-40);x.lineTo(21,-17);x.fill();
+   x.fillStyle="#FFF4D6";x.beginPath();x.arc(8,-72,7,0,7);x.fill();x.restore();
+  glow(x,34,-52,34,"#FFD98A99");box(x,"#FBF3E6",23,-34,24,34,5);box(x,"#EAAE92",23,-22,24,11);x.fillStyle="#E8862E";x.beginPath();x.ellipse(35,-44,4,8,0,0,7);x.fill()},
+ taza(x){for(const [a,b,turn] of [[-22,-62,-2.4],[-10,-76,-1.95],[2,-82,-1.5],[14,-74,-1.05],[24,-60,-.7]]){stem(x,[0,-40,a*.4,b,a,b]);leaf(x,a,b,12,turn,"#7FA08A")}
+  x.strokeStyle="#EAAE92";x.lineWidth=7;x.beginPath();x.arc(29,-26,13,-1.4,1.4);x.stroke();box(x,"#EAAE92",-31,-48,62,48,[5,5,22,22]);
+  x.fillStyle="#FBF3E6";x.textAlign="center";x.textBaseline="middle";x.font="24px sans-serif";x.fillText("♥",0,-23)},
+ pila(x){let y=0;for(const [w,h,color,d] of [[92,20,"#EBC98A",0],[84,18,"#C8705A",5],[88,17,"#9DC3CE",-4],[72,19,"#6D1F33",3],[78,15,"#D9CBE6",-2]]){y-=h;box(x,color,-w/2+d,y,w,h-1,3);box(x,"#FBF3E6",-w/2+d+10,y+4,w-26,h-9,2)}
+  box(x,"#FBF3E6",-11,y-22,22,22,[3,3,10,10]);for(const [a,b,turn] of [[-5,-26,-2.1],[2,-30,-1.4],[7,-25,-.7]])leaf(x,a,y+b+4,10,turn)}};
+function hanging(x){for(const [dx,len] of [[-22,88],[4,58],[24,104]]){stem(x,[dx*.4,-40,dx*1.9,-30,dx*1.3,len-40]);for(let i=1;i<=5;i++){const t=i/5,u=1-t,a=u*u*dx*.4+2*u*t*dx*1.9+t*t*dx*1.3,b=u*u*-40+2*u*t*-30+t*t*(len-40);leaf(x,a,b,11,i%2?.5:2.6)}}
+ for(const [a,turn] of [[-14,-2.3],[0,-1.6],[14,-.8]])leaf(x,a,-44,14,turn);poly(x,"#D8B98F",[[-24,-44],[24,-44],[17,0],[-17,0]]);x.strokeStyle="#B9976C";x.lineWidth=1.5;for(let y=-36;y<-4;y+=9){x.beginPath();x.moveTo(-20,y);x.lineTo(20,y);x.stroke()}}
+function lights(x){const y=12,dip=56;x.strokeStyle="#5B3A28";x.lineWidth=2.5;x.beginPath();x.moveTo(0,y);for(let i=0;i<4;i++)x.quadraticCurveTo(i*250+125,y+dip,(i+1)*250,y);x.stroke();
+ for(let i=0;i<13;i++){const a=i*(SW/13)+34,u=(a%250)/250,b=y+2*u*(1-u)*dip;glow(x,a,b+16,42,"#FFF1C4ee");box(x,"#5B3A28",a-4,b-1,8,7,2);x.fillStyle="#FFF6DA";x.beginPath();x.ellipse(a,b+16,8,12,0,0,7);x.fill()}}
+function scene(c,list,sel,imgs=new Map(),H=1350){c.width=SW;c.height=H;const x=c.getContext("2d"),g=layout(list.length,H),boxes=[],vines=[];
+ x.fillStyle=vgrad(x,0,H,"#C3AF9A","#B7A18B");x.fillRect(0,0,SW,H);
+ // Los espacios libres se reparten entre las repisas; ahí van los adornos.
+ const free=g.r*g.c-list.length,kinds=["planta","lomos","marco","taza","pila"];let next=0,deco=0;
+ for(let i=0;i<g.r;i++){const base=TOP+(i+1)*g.row-20,gaps=Math.min(g.c,Math.floor(free*(i+1)/g.r)-Math.floor(free*i/g.r));
+  const empty=new Set([...Array(gaps)].map((_,j)=>[g.c-1,1,0,g.c-2,2,3,4,5,6][(i+j)%g.c]??j));for(let j=0;empty.size<gaps;j++)empty.add(j);
+  poly(x,"#7A5539",[[62,base-12],[938,base-12],[962,base+2],[38,base+2]]);box(x,"#5C3D27",38,base+2,924,11,2);
+  const shade=vgrad(x,base+13,base+34,"#3b211040","#3b211000");x.fillStyle=shade;x.fillRect(46,base+13,908,21);
+  for(let j=0;j<g.c;j++){const cx=60+(j+.5)*g.cell;
+   if(empty.has(j)){const vine=i<g.r-1&&deco%6==2&&(j==0||j==g.c-1),k=Math.min(g.h/150,g.cell/108);
+    if(vine)vines.push([cx,base-2,k]);else{x.save();x.translate(cx,base-2);x.scale(k,k);DECOR[kinds[next++%kinds.length]](x);x.restore()}deco++;continue}
+   const s=list[boxes.length];if(!s)continue;const p={s,img:imgs.get(s),w:g.w,h:g.h,l:cx-g.w/2+g.w*.045,t:base-g.h-(s===sel?16:0)};
+   book(x,p);boxes.push({s,x:p.l-g.w*.09,y:p.t,w:g.w*1.09,h:g.h})}}
+ for(const [a,b,k] of vines){x.save();x.translate(a,b);x.scale(k,k);hanging(x);x.restore()}
+ lights(x);return boxes}
 export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg}=app;let tab="leido",sel=null;const imgs=new Map();
  const draw=()=>{const list=all.filter(s=>s.status==tab);
   v.innerHTML=`<h1 class="libh">Mi librería</h1><div class="seg">${[["leido","Leídos"],["quiero","Por leer"],["leyendo","Leyendo"]].map(([k,n])=>`<button data-t="${k}" class="${k==tab?"on":""}">${n}</button>`).join("")}</div>
@@ -55,7 +69,7 @@ export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg}=app;
   const c=v.querySelector("#room"),pick=v.querySelector("#pick");let boxes=[],height=0;
   // El alto del mueble se calcula para que todo quepa en la pantalla, sin bajar.
   const tall=()=>{if(!height){const view=document.getElementById("scroll"),w=c.clientWidth||360,top=c.getBoundingClientRect().top-(view?.getBoundingClientRect().top||0)+(view?.scrollTop||0);
-    height=Math.round(SW*Math.max(300,(view?.clientHeight||innerHeight*.85)-top-(list.length?172:104))/w)}return height};
+    height=Math.round(SW*Math.max(300,(view?.clientHeight||innerHeight*.85)-top-(list.length?158:92))/w)}return height};
   const paint=()=>{boxes=scene(c,list,sel,imgs,tall());
    pick.innerHTML=sel?`<button class="card book mini" id="see">${cover(sel.books)}<div><b>${esc(sel.books.title)}</b><br>${esc(sel.books.author)}<br><small>${sel.rating?"★ "+esc(String(sel.rating).replace(".",",")):""} · Toca para abrir</small></div></button>`:`<p class="center">${list.length?"Toca un libro para verlo.":"Esta repisa está vacía todavía."}</p>`;
    const see=pick.querySelector("#see");if(see)see.onclick=()=>open(sel)};
@@ -74,8 +88,8 @@ function footer(x,logo){if(!logo)return;const h=200,w=h*logo.width/logo.height;x
 
 async function shelfCard(list,tab,{loadImg},imgs){const logo=await loadImg("logo.png");await document.fonts?.ready;
  const room=document.createElement("canvas");scene(room,list,null,imgs,1350);
- const [c,x]=canvas("#F0EEE9");
- x.fillStyle="#4A1423";x.font="88px 'DM Serif Display',serif";x.fillText(tab=="leido"?"Mi librería":tab=="quiero"?"Mis próximas lecturas":"Ahora leyendo",540,160,960);
+ const [c,x]=canvas("#BEA994");
+ x.fillStyle="#3F2415";x.font="88px 'DM Serif Display',serif";x.fillText(tab=="leido"?"Mi librería":tab=="quiero"?"Mis próximas lecturas":"Ahora leyendo",540,160,960);
  x.font="42px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"libro":"libros"}`,540,230);
  const k=Math.min(W/room.width,1390/room.height),w=room.width*k,h=room.height*k;x.drawImage(room,(W-w)/2,270+(1390-h)/2,w,h);
  footer(x,logo);return toFile(c,"bukmi-mi-libreria.png")}
