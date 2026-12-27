@@ -17,7 +17,7 @@ export async function community(app,tab="all"){const {v,$,esc,run,ok,sb,me}=app;
  <div class="tabs3">${[["all","Descubrir",""],["following","Siguiendo",n.following],["followers","Seguidores",n.followers]].map(([k,t,c])=>`<button data-t="${k}" class="${k==tab?"on":""}"><b>${c===""?"🔎":Number(c)}</b><small>${t}</small></button>`).join("")}</div>
  ${tab=="all"?'<form id="f" role="search"><input id="q" type="search" placeholder="Busca por nombre o usuario" aria-label="Buscar personas" enterkeyhint="search"></form>':""}
  <div id="people"><p>Buscando…</p></div>
- ${blocked.length?`<details class="card"><summary>Bloqueados (${blocked.length})</summary>${blocked.map(b=>`<button data-u="${b.id}">Desbloquear a @${esc(b.username)}</button>`).join("")}</details>`:""}`;
+ ${blocked.length?`<details class="card"><summary>Bloqueados (${blocked.length})</summary>${blocked.map(b=>`<button data-u="${b.id}">Desbloquear a ${b.username.startsWith("lector_")?"esta persona":esc(b.username)}</button>`).join("")}</details>`:""}`;
  if($("open"))$("open").onclick=run(async()=>{await app.save({is_public:true});await community(app,tab)});
  v.querySelectorAll("[data-t]").forEach(b=>b.onclick=run(()=>community(app,b.dataset.t)));
  v.querySelectorAll("[data-u]").forEach(b=>b.onclick=run(async()=>{ok(await sb.from("blocks").delete().eq("blocker",me.id).eq("blocked",b.dataset.u));await community(app,tab)}));
@@ -30,7 +30,7 @@ export async function community(app,tab="all"){const {v,$,esc,run,ok,sb,me}=app;
    const ids=ok(await sb.from("follows").select(other).eq(mine,me.id)).map(f=>f[other]);
    people=ids.length?ok(await sb.from("profiles").select(COLS).in("id",ids.slice(0,100))):[];hidden=ids.length-people.length}
   const pics=await Promise.all(people.map(p=>photo(app,p,52))),box=$("people");if(!box||turn!=version)return;
-  box.innerHTML=people.map((p,i)=>`<div class="person card"><button class="who" data-p="${i}">${pics[i]}<span><b>${esc(p.name||p.username)}</b><small>@${esc(p.username)}${p.genres?" · "+esc(p.genres.split(", ").slice(0,2).join(", ")):""}</small></span></button><button class="follow ${follows.has(p.id)?"yes":""}" data-f="${i}">${follows.has(p.id)?"Siguiendo":"Seguir"}</button></div>`).join("")
+  box.innerHTML=people.map((p,i)=>`<div class="person card"><button class="who" data-p="${i}">${pics[i]}<span><b>${esc(p.name||p.username)}</b><small>${p.genres?esc(p.genres.split(", ").slice(0,2).join(", ")):""}</small></span></button><button class="follow ${follows.has(p.id)?"yes":""}" data-f="${i}">${follows.has(p.id)?"Siguiendo":"Seguir"}</button></div>`).join("")
    +(hidden>0?`<p class="center"><small>Y ${hidden} con perfil privado.</small></p>`:"")
    ||app.mascot(tab=="all"?(q?"No encontré a nadie con ese nombre.":"Todavía no hay otros perfiles públicos. ¡Invita a tus amigas!"):tab=="following"?"Aún no sigues a nadie.":"Aún no tienes seguidores.","duerme");
   box.querySelectorAll("[data-p]").forEach(b=>b.onclick=run(()=>person(app,people[b.dataset.p].id,tab)));
@@ -53,7 +53,7 @@ export async function person(app,id,tab="all"){const {v,$,esc,run,ok,sb,me}=app;
  const row=(title,items)=>items.length?`<h2>${title}</h2><div class="shelf">${items.slice(0,12).map(s=>`<button class="mini" data-b="${list.push(s.books)-1}">${app.coverSrc(s.books)?app.cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):esc(s.books.title)}</small></button>`).join("")}</div>`:"";
  const reviews=read.filter(s=>s.review).slice(0,5);
  const place=[p.city,p.country].filter(Boolean).join(", ");
- v.innerHTML=`<header class="me">${pic}<div><h1>${esc(p.name||p.username)}</h1><small>@${esc(p.username)}${place?" · "+esc(place):""}</small></div></header>
+ v.innerHTML=`<header class="me">${pic}<div><h1>${esc(p.name||p.username)}</h1>${place?`<small>${esc(place)}</small>`:""}</div></header>
  ${p.bio?`<p class="bio">${esc(p.bio)}</p>`:""}
  ${p.in_club?`<p class="club">📚 ${p.club?"Club "+esc(p.club.replace(/^club\s+/i,"")):"En un club de lectura"}</p>`:""}
  <div class="panel trio"><div><b>${Number(n.followers)}</b>seguidores</div><div><b>${Number(n.following)}</b>siguiendo</div><div><b>${read.length}</b>leídos</div></div>
@@ -71,6 +71,6 @@ export async function person(app,id,tab="all"){const {v,$,esc,run,ok,sb,me}=app;
   if(reason.length<3)return app.say("Escribe un poco más para poder revisarlo.");
   const {error}=await sb.from("reports").insert({reported:id,reason:reason.slice(0,500)});if(error&&error.code!="23505")throw error;
   app.say(error?"Ya habías denunciado este perfil.":"Denuncia enviada. La revisaremos.");globalThis.toTop?.()});
- if($("block"))$("block").onclick=run(async()=>{if(!confirm(`¿Bloquear a @${p.username}? No podrán verse ni seguirse.`))return;
+ if($("block"))$("block").onclick=run(async()=>{if(!confirm(`¿Bloquear a ${p.name||p.username}? No podrán verse ni seguirse.`))return;
   ok(await sb.from("blocks").insert({blocked:id}));await community(app,tab);app.say("Perfil bloqueado.")});
 }

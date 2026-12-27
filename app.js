@@ -381,7 +381,7 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
   ["✍️","Con opinión",all.some(s=>s.review),"Escribe una reseña"],["⭐","Paladar crítico",rated.length>=10,"Califica 10 libros"],["🏆","Meta cumplida",d.read.length>=prof.goal,`Termina ${Number(prof.goal)} este año`]];
  const place=[prof.city,prof.country].filter(Boolean).join(", "),goal=Number(prof.goal),done=d.read.length;
  v.innerHTML=`<header class="me"><div class="avatar">${pic?`<button id="see" aria-label="Ver foto">${pic}</button>`:'<img src="mascota.png" alt="">'}<label aria-label="Cambiar foto de perfil">📷<input id="photo" type="file" accept="image/*"></label></div>
-  <div><h1>${esc(prof.name||prof.username)}</h1><small>@${esc(prof.username)}${place?" · "+esc(place):""}</small></div></header>
+  <div><h1>${esc(prof.name||prof.username)}</h1>${place?`<small>${esc(place)}</small>`:""}</div></header>
  ${prof.bio?`<p class="bio">${esc(prof.bio)}</p>`:""}
  ${prof.in_club?`<p class="club">📚 ${prof.club?"Club "+esc(prof.club.replace(/^club\s+/i,"")):"En un club de lectura"}</p>`:""}
  <div class="panel trio"><button data-c="followers"><b>${Number(fans.followers)}</b>seguidores</button><button data-c="following"><b>${Number(fans.following)}</b>siguiendo</button><div><b>${read.length}</b>leídos</div></div>
