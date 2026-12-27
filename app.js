@@ -91,6 +91,7 @@ async function home(){nav("home");const all=await mine();
  <p>${hi},</p><h1>${esc((prof.name||prof.username).split(" ")[0])}</h1><small>${line}</small></header>
  <section class="goal"><div class="ring" style="--q:${q}%"><span><b>${n}</b>de ${Number(prof.goal)}</span></div><div><b>Tu meta ${y}</b><p>${n>=prof.goal?"¡La cumpliste! 🎉":`Te faltan ${prof.goal-n} ${prof.goal-n==1?"libro":"libros"}`}</p></div><img src="${n>=prof.goal?"celebra":"mascota"}.png" alt=""></section>
  <button class="wrapped" data-go="wrapped">✨ Mi año lector ${y}<small>Tu resumen y personalidad, para compartir</small></button>
+ <button class="wishbtn" data-go="foryou">💡 Para ti: libros que te pueden gustar</button>
  ${gameButtons}
  <h2>Estás leyendo</h2><div id="l">${now.map(s=>`<button class="card book now" data-i="${key(s)}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% · Toca para actualizar</small></div></button>`).join("")}</div>
  ${now.length?"":'<section class="card center"><img src="duerme.png" alt="" width="110"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
@@ -98,7 +99,7 @@ async function home(){nav("home");const all=await mine();
  ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}
  <button class="go" data-go="search">+ Agregar un libro</button>`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
- v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped,shelves,battle})[b.dataset.go]()))}
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped,shelves,battle,foryou:forYou})[b.dataset.go]()))}
 // Lista de deseos: se eligen libros «quiero leer» y se comparten como mensaje o imagen.
 async function wishCard(title,books){const [logo,pics]=await Promise.all([loadImg("logo.png"),Promise.all(books.slice(0,7).map(coverImg))]);await document.fonts?.ready;
  const make=withPics=>{const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");
@@ -139,6 +140,27 @@ const sources=[
   book("a:"+i.trackId,i.trackName,i.artistName,{cover_url:i.artworkUrl100?.replace("100x100","300x300")||null})),
  async q=>(await getJson("https://openlibrary.org/search.json?limit=20&lang=es&fields=key,title,author_name,cover_i,number_of_pages_median,editions,editions.title,editions.cover_i&q="+encodeURIComponent(q))).docs.map(d=>
   book(d.key,d.editions?.docs?.[0]?.title||d.title,d.author_name?.[0],{cover_id:d.editions?.docs?.[0]?.cover_i||d.cover_i||null,pages:pagesOk(d.number_of_pages_median)}))];
+// «Para ti»: otros libros de las autoras y autores que más te han gustado.
+const bare=t=>norm(String(t||"").split(":")[0]);
+async function byAuthor(name){
+ try{const got=(await getJson("https://itunes.apple.com/search?media=ebook&country=cl&attribute=authorTerm&limit=50&term="+encodeURIComponent(name))).results.map(i=>
+   book("a:"+i.trackId,i.trackName,i.artistName,{cover_url:i.artworkUrl100?.replace("100x100","300x300")||null,date:i.releaseDate||""}));if(got.length)return got}catch{}
+ return ((await getJson("https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&langRestrict=es&q="+encodeURIComponent(`inauthor:"${name}"`))).items||[]).map(({id,volumeInfo:i})=>
+  book("g:"+id,i.title,i.authors?.[0],{cover_url:i.imageLinks?.thumbnail?.replace(/^http:/,"https:")||null,date:i.publishedDate||""}))}
+async function forYou(){nav("home");const all=await mine(),score=new Map();
+ for(const s of all){const name=s.books.author;if(!norm(name)||s.status=="quiero")continue;const r=Number(s.rating)||0;
+  const points=s.favorite?3:r>=4?2:(r&&r<3)||s.status=="abandonado"?-2:1;score.set(name,(score.get(name)||0)+points)}
+ const authors=[...score].filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,4).map(a=>a[0]);
+ v.innerHTML=`<h1>✨ Para ti</h1>${authors.length?'<p>Otros libros de quienes más te han gustado, los más nuevos primero.</p><div id="rec"><p>Buscando…</p></div>':mascot("Marca algunos libros como leídos y aquí aparecen sugerencias.","duerme")}`;
+ if(!authors.length)return;scrollTo(0,0);const box=$("rec"),owned=new Set(all.map(s=>bare(s.books.title)));
+ const got=await Promise.allSettled(authors.map(byAuthor));if(!box.isConnected)return;
+ const found=[],html=authors.map((name,i)=>{const seen=new Set();
+  const list=(got[i].value||[]).filter(b=>{const k=bare(b.title),a=norm(b.author),n=norm(name);if(!k||!a||!(a.includes(n)||n.includes(a))||owned.has(k)||seen.has(k))return false;seen.add(k);return true})
+   .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
+  return list.length?`<h2>${esc(name)}</h2><div class="shelf">${list.map(({date,...b})=>`<button class="mini" data-r="${found.push(b)-1}">${coverSrc(b)?cover(b):`<div class="nocover">${esc(b.title)}</div>`}<small>${esc(b.title)}</small></button>`).join("")}</div>`:""}).join("");
+ box.innerHTML=html?html+"<p><small>Toca un libro para verlo y guardarlo.</small></p>":got.every(g=>g.status=="rejected")?"<p>Los catálogos no respondieron. Inténtalo en un rato.</p>":"<p>No encontré libros nuevos de tus autoras por ahora.</p>";
+ box.querySelectorAll("[data-r]").forEach(b=>b.onclick=run(()=>add(found[b.dataset.r])));
+}
 async function findBooks(q){
  const digits=q.replace(/[\s-]/g,""), isbn=/^(\d{13}|\d{9}[\dXx])$/.test(digits)?digits:"";
  const got=await Promise.allSettled(sources.map(f=>f(q,isbn)));
