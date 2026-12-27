@@ -119,3 +119,22 @@ async function winnerCard(s,n,{loadImg,coverImg}){const [logo,pic]=await Promise
   x.fillStyle="#202829";x.font="66px 'DM Serif Display',serif";x.fillText(s.books.title,540,1430,960);x.font="42px 'DM Sans',sans-serif";x.fillText(s.books.author,540,1500,960);
   footer(x,logo);return toFile(c,"bukmi-campeon.png")};
  return make(pic).catch(()=>make(null))}
+
+// Pasaporte lector: un sello por cada librería donde conseguiste un libro. Solo lo ve su dueña.
+const storeKey=n=>n.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase().replace(/^libreria\s+/,"").trim();
+function stamps(visits,all){const map=new Map(),titles=new Map(all.map(s=>[s.book_id,s.books.title]));
+ for(const {store,book_id} of visits){const key=storeKey(store);if(!key)continue;const it=map.get(key)||map.set(key,{name:store,books:[]}).get(key);it.books.push(titles.get(book_id)||"")}
+ return [...map.values()].sort((a,b)=>b.books.length-a.books.length||a.name.localeCompare(b.name))}
+export function passport(app){const {v,esc,all,visits,shareBtn}=app,list=stamps(visits,all);
+ v.innerHTML=`<h1>Pasaporte lector 🛂</h1><p>${list.length?`Llevas <b>${list.length}</b> ${list.length==1?"librería":"librerías"}.`:"Tu pasaporte está en blanco."}</p>
+ <div class="passport">${list.map((s,i)=>`<div class="stamp" style="--t:${[-7,5,-3,8][i%4]}deg;--c:${i%2?"#176F76":"#6D1F33"}"><span>📚</span><b>${esc(s.name)}</b><small>${s.books.length} ${s.books.length==1?"libro":"libros"}</small></div>`).join("")}<div class="stamp next"><span>＋</span><small>Próxima librería</small></div></div>
+ <p class="card">Abre un libro, elige <b>“¿Dónde lo conseguiste?” → Librería</b> y escribe su nombre. Solo tú ves tu pasaporte.</p>${list.length?'<button id="sharePass" class="go" disabled>Preparando imagen…</button>':""}`;
+ const btn=v.querySelector("#sharePass");if(btn)shareBtn(btn,passCard(list,app),"Mi pasaporte lector en Bukmi 🛂")}
+async function passCard(list,{loadImg}){const logo=await loadImg("logo.png");await document.fonts?.ready;
+ const [c,x]=canvas("#F0EEE9");x.fillStyle="#4A1423";x.font="88px 'DM Serif Display',serif";x.fillText("Mi pasaporte lector",540,180,960);
+ x.font="42px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"librería visitada":"librerías visitadas"}`,540,260);
+ list.slice(0,9).forEach((s,i)=>{const n=Math.min(list.length,9),cols=n==1?1:n<=4?2:3,r=cols==1?260:cols==2?210:145,rows=Math.ceil(n/cols);
+  const a=540+(i%cols-(cols-1)/2)*(r*2+50),b=960+(Math.floor(i/cols)-(rows-1)/2)*(r*2+60),color=i%2?"#176F76":"#6D1F33";
+  x.save();x.translate(a,b);x.rotate([-.12,.09,-.05,.14][i%4]);x.strokeStyle=color;x.fillStyle=color;x.textBaseline="middle";x.lineWidth=r*.04;x.beginPath();x.arc(0,0,r,0,7);x.stroke();x.lineWidth=r*.015;x.setLineDash([r*.07,r*.05]);x.beginPath();x.arc(0,0,r*.86,0,7);x.stroke();
+  x.font=`${r*.34}px sans-serif`;x.fillText("📚",0,-r*.42);x.font=`700 ${r*.2}px 'DM Sans',sans-serif`;x.fillText(s.name,0,r*.03,r*1.5);x.font=`${r*.14}px 'DM Sans',sans-serif`;x.fillText(`${s.books.length} ${s.books.length==1?"libro":"libros"}`,0,r*.38);x.restore()});
+ footer(x,logo);return toFile(c,"bukmi-pasaporte.png")}

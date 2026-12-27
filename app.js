@@ -135,7 +135,7 @@ async function home(){nav("home");last=home;const all=await mine();
  ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
  if($("season"))$("season").onclick=run(()=>miss>0?search():wrapped(season));
- v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,profile,wishlist,wrapped,shelves,battle,foryou:forYou})[b.dataset.go]()))}
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,profile,wishlist,wrapped,shelves,battle,passport,foryou:forYou})[b.dataset.go]()))}
 // Lista de deseos: se eligen libros «quiero leer» y se comparten como mensaje o imagen.
 async function wishCard(title,books){const [logo,pics]=await Promise.all([loadImg("logo.png"),Promise.all(books.slice(0,7).map(coverImg))]);await document.fonts?.ready;
  const make=withPics=>{const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");
@@ -163,7 +163,7 @@ async function wishlist(){nav("library");back();const want=(await mine()).filter
 const wishButton='<button class="wishbtn" data-go="wishlist">🎁 Mi lista de deseos</button>';
 async function library(f="todos"){nav("library");last=library;const all=await mine();
  v.innerHTML=`<h1>Mi biblioteca</h1>${gameButtons}${wishButton}<select id="f">${Object.entries({todos:"Todos",favoritos:"♥ Me encantaron",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
- v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({shelves,battle,wishlist})[b.dataset.go]()));
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({shelves,battle,passport,wishlist})[b.dataset.go]()));
  $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||(f=="favoritos"?s.favorite:s.status==f)))}
 const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\(.*?\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
 const pagesOk=n=>n>0&&n<=20000?Math.round(n):null;
@@ -319,13 +319,15 @@ async function wrapped(year,quiet){nav("home");back();const all=await mine(),now
  personality().then(async()=>{const [,imgs,logo]=await files;if(view1.isConnected)ready(sv1,await yearVideo(view1,d,year,imgs,logo))}).catch(()=>{sv1.hidden=true});
 }
 async function game(name){nav("library");back();const all=await mine();
- juegos[name]({v,esc,cover,all,shareBtn,loadImg,coverImg,open:s=>run(()=>detail(s))()})}
-const shelves=()=>game("library"), battle=()=>game("battle");
-const gameButtons='<div class="row games"><button data-go="shelves">📚 Mi librería</button><button data-go="battle">⚔️ Batalla de libros</button></div>';
+ const visits=name=="passport"?ok(await sb.from("notes").select("book_id,store").eq("user_id",me.id).neq("store","")):[];
+ juegos[name]({v,esc,cover,all,visits,shareBtn,loadImg,coverImg,open:s=>run(()=>detail(s))()})}
+const shelves=()=>game("library"), battle=()=>game("battle"), passport=()=>game("passport");
+const gameButtons='<div class="row games"><button data-go="shelves">📚 Librería</button><button data-go="battle">⚔️ Batalla</button><button data-go="passport">🛂 Pasaporte</button></div>';
 async function detail(s){nav("library");back();const b=s.books;
  const st=ok(await sb.rpc("book_stats",{b:b.id}))[0];
  const gen=(await ratings([b]))[b.work_key];
- const note=ok(await sb.from("notes").select("body").eq("user_id",me.id).eq("book_id",b.id).maybeSingle());
+ const note=ok(await sb.from("notes").select("body,obtained,store").eq("user_id",me.id).eq("book_id",b.id).maybeSingle());
+ const stores=[...new Set(ok(await sb.from("notes").select("store").eq("user_id",me.id).neq("store","")).map(n=>n.store))];
  const svg=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
  const ST={quiero:'<path d="M6 3h12v18l-6-4-6 4z"/>',leyendo:'<path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zv14"/>',leido:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',abandonado:'<path d="M9 6v12M15 6v12"/>'};
  const note0=Number(s.rating)||0;
@@ -335,6 +337,8 @@ async function detail(s){nav("library");back();const b=s.books;
  <form id="f">
  <h3>¿En qué vas?</h3><div class="states">${Object.entries(EST).map(([k,n])=>`<label><input type="radio" name="s" value="${k}" ${k==s.status?"checked":""}><span>${svg(ST[k])}${n}</span></label>`).join("")}</div>
  <section class="card" id="sec-fm"><h3>¿En qué formato?</h3><div class="states three">${Object.entries(FORMATS).map(([k,f])=>`<label><input type="radio" name="fm" value="${k}" ${k==s.format?"checked":""}><span><i>${f.emoji}</i>${f.name}</span></label>`).join("")}</div></section>
+ <section class="card" id="sec-ob"><h3>📍 ¿Dónde lo conseguiste?</h3><div class="states three">${[["libreria","🏪","Librería"],["biblioteca","🏛️","Biblioteca"],["prestamo","🤝","Préstamo"],["regalo","🎁","Regalo"],["digital","📱","Digital"]].map(([k,e,n])=>`<label><input type="radio" name="ob" value="${k}" ${k==note?.obtained?"checked":""}><span><i>${e}</i>${n}</span></label>`).join("")}</div>
+  <div id="storebox">${field("store","¿Qué librería?","text",note?.store||"",'maxlength=60 list="stores" placeholder="Nombre de la librería" autocomplete="off"')}<datalist id="stores">${stores.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><small>Suma un sello en tu pasaporte lector 🛂</small></div><small>Solo tú lo ves en la app.</small></section>
  <section class="card" id="sec-pg"><h3>Tu avance</h3><progress id="bar" max="100" value="0"></progress><p id="pct" class="center"></p><div class="row">${field("pg","Página actual","number",s.page||"",'min=0 inputmode="numeric"')}${field("tp","Páginas totales","number",s.pages||b.pages||"",'min=1 max=20000 inputmode="numeric"')}</div></section>
  <section class="card center" id="sec-ra"><h3>Tu nota</h3><div class="stars" aria-hidden="true">★★★★★<i id="fill">★★★★★</i></div><p id="num"></p><input id="ra" type="range" min="0" max="5" step="0.1" value="${note0}" aria-label="Tu nota de 0,5 a 5 estrellas"></section>
  <section class="card" id="sec-dt"><h3>Fechas</h3><div class="row">${field("st","Inicio","date",s.started||"")}${field("en","Término","date",s.finished||"")}</div></section>
@@ -343,7 +347,7 @@ async function detail(s){nav("library");back();const b=s.books;
  <section class="card"><h3>🔒 Mi diario</h3><textarea id="no" rows="4" maxlength="5000" placeholder="Frases, emociones, recuerdos…" aria-label="Diario privado">${esc(note?.body)}</textarea><small>Solo tú lo ves en la app.</small></section>
  <button class="go">Guardar</button></form><button id="del" class="quiet">Quitar de mi biblioteca</button>`;
  const paint=()=>{const k=v.querySelector("[name=s]:checked").value;
-  $("sec-fm").hidden=k=="quiero";$("sec-pg").hidden=k!="leyendo"&&k!="abandonado";$("sec-ra").hidden=k=="quiero";$("sec-dt").hidden=k=="quiero";
+  $("sec-fm").hidden=k=="quiero";$("sec-pg").hidden=k!="leyendo"&&k!="abandonado";$("sec-ra").hidden=k=="quiero";$("sec-ob").hidden=k=="quiero";$("storebox").hidden=v.querySelector("[name=ob]:checked")?.value!="libreria";$("sec-dt").hidden=k=="quiero";
   const t=+$("tp").value,q=t?Math.min(100,Math.round(100*(+$("pg").value||0)/t)):0;$("bar").value=q;$("pct").textContent=t?q+"% leído":"Escribe las páginas totales para ver tu avance";
   let n=+$("ra").value;if(n>0&&n<.5)$("ra").value=n=.5;$("fill").style.width=n*20+"%";$("num").textContent=n?n.toFixed(1).replace(".",",")+" de 5":"Desliza para poner tu nota"};
  $("f").oninput=$("f").onchange=paint;paint();
@@ -353,7 +357,8 @@ async function detail(s){nav("library");back();const b=s.books;
  $("f").onsubmit=run(async()=>{const rating=+$("ra").value||null;
   const status=v.querySelector("[name=s]:checked").value,finishedNow=status=="leido"&&s.status!="leido";
   ok(await sb.from("shelves").update({status,format:v.querySelector("[name=fm]:checked")?.value||"",page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating,favorite:$("fa").checked,review:$("rv").value}).eq("user_id",me.id).eq("book_id",b.id));
-  ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value}));
+  const obtained=status=="quiero"?"":v.querySelector("[name=ob]:checked")?.value||"";
+  ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value,obtained,store:obtained=="libreria"?$("store").value.trim():""}));
   if(finishedNow)return finished(b.id,true);await library();say("Guardado.")});
  if($("story-btn"))$("story-btn").onclick=run(()=>finished(b.id));
  if($("unwant"))$("unwant").onclick=run(async()=>{if(await unwant(s)){await library();say("Quitado de «Quiero leer».")}});
