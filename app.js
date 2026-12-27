@@ -85,7 +85,10 @@ async function home(){nav("home");const all=await mine();
  const key=s=>rows.push(s)-1;
  const tile=s=>`<button class="mini" data-i="${key(s)}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):esc(s.books.title)}</small></button>`;
  const shelf=(title,list)=>list.length?`<h2>${title}</h2><div class="shelf">${list.slice(0,12).map(tile).join("")}</div>`:"";
- v.innerHTML=`<header class="top">${pic||'<img src="mascota.png" alt="" width="58">'}<div><small>${hi},</small><h1>${esc(prof.name||prof.username)}</h1></div></header>
+ const night=h<6||h>=20,[sky,line]=night?["🌙","Un capítulo más antes de dormir."]:h<12?["☀️","Un café y unas páginas, ¿te tinca?"]:["🌤️","Buen momento para una pausa lectora."],
+  today=new Date().toLocaleDateString("es-CL",{weekday:"long",day:"numeric",month:"long"});
+ v.innerHTML=`<header class="hi ${night?"night":""}"><div class="hi-top"><span class="chip">${sky} ${esc(today[0].toUpperCase()+today.slice(1))}</span><span class="face">${pic||'<img src="mascota.png" alt="">'}</span></div>
+ <p>${hi},</p><h1>${esc((prof.name||prof.username).split(" ")[0])}</h1><small>${line}</small></header>
  <section class="goal"><div class="ring" style="--q:${q}%"><span><b>${n}</b>de ${Number(prof.goal)}</span></div><div><b>Tu meta ${y}</b><p>${n>=prof.goal?"¡La cumpliste! 🎉":`Te faltan ${prof.goal-n} ${prof.goal-n==1?"libro":"libros"}`}</p></div><img src="${n>=prof.goal?"celebra":"mascota"}.png" alt=""></section>
  <button class="wrapped" data-go="wrapped">✨ Mi año lector ${y}<small>Tu resumen y personalidad, para compartir</small></button>
  ${gameButtons}
