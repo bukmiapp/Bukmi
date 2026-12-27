@@ -98,8 +98,12 @@ const ratings=async books=>{if(!books.length)return{};const {data}=await sb.rpc(
 const general=r=>r?`★ ${esc(Number(r.average).toFixed(1).replace(".",","))} en Bukmi (${Number(r.votes)} ${r.votes==1?"calificación":"calificaciones"})`:"";
 const mine=async()=>ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id));
 const pct=s=>{const t=s.pages||s.books.pages;return t?Math.min(100,Math.round(100*s.page/t)):0};
-async function list(rows){const gen=await ratings(rows.map(s=>s.books));const box=v.querySelector("#l");if(!box)return;box.innerHTML=rows.map((s,i)=>`<div class="fila"><button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · Tu nota: "+esc(String(s.rating).replace(".",",")):""}</small>${gen[s.books.work_key]?`<br><small>${general(gen[s.books.work_key])}</small>`:""}${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button><button class="heart" data-h="${i}" aria-pressed="${!!s.favorite}" aria-label="Me encantó">${s.favorite?"♥":"♡"}</button></div>`).join("");
+// Quita un libro de «Quiero leer», previa confirmación.
+async function unwant(s){if(!confirm(`¿Ya no quieres leer «${s.books.title}»? Se quitará de tu lista.`))return false;
+ ok(await sb.from("shelves").delete().eq("user_id",me.id).eq("book_id",s.books.id));return true}
+async function list(rows){const gen=await ratings(rows.map(s=>s.books));const box=v.querySelector("#l");if(!box)return;box.innerHTML=rows.map((s,i)=>`<div class="fila"><button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · Tu nota: "+esc(String(s.rating).replace(".",",")):""}</small>${gen[s.books.work_key]?`<br><small>${general(gen[s.books.work_key])}</small>`:""}${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button>${s.status=="quiero"?`<button class="heart" data-x="${i}" aria-label="Quitar de Quiero leer">✕</button>`:`<button class="heart" data-h="${i}" aria-pressed="${!!s.favorite}" aria-label="Me encantó">${s.favorite?"♥":"♡"}</button>`}</div>`).join("");
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
+ v.querySelectorAll("[data-x]").forEach(b=>b.onclick=run(async()=>{const s=rows[b.dataset.x];if(await unwant(s))await library($("f").value)}));
  v.querySelectorAll("[data-h]").forEach(b=>b.onclick=run(async()=>{const s=rows[b.dataset.h],favorite=!s.favorite;b.disabled=true;
   try{ok(await sb.from("shelves").update({favorite}).eq("user_id",me.id).eq("book_id",s.books.id));s.favorite=favorite;b.textContent=favorite?"♥":"♡";b.setAttribute("aria-pressed",favorite)}finally{b.disabled=false}}))}
 const seen=y=>{try{return localStorage.getItem("bukmi-type-"+me.id)==y}catch{return false}};
@@ -321,7 +325,7 @@ async function detail(s){nav("library");back();const b=s.books;
  const note0=Number(s.rating)||0;
  v.innerHTML=`<div class="hero">${cover(b)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p><p class="gen">${gen?general(gen):"Todavía sin calificaciones. ¡Pon la primera!"}</p></div>
  <div class="tiles">${[[ST.leyendo,st.reading,"leyendo"],[ST.leido,st.finished,"lo leyeron"],[ST.quiero,st.wanted,"lo quieren"]].map(([d,n,t])=>`<div>${svg(d)}<b>${Number(n)}</b><small>${t}</small></div>`).join("")}</div>
- ${s.status=="leido"?'<button type="button" class="go" id="story-btn">✨ Crear mi historia de este libro</button>':""}<section class="card"><h3>💌 Recomendar este libro</h3><div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div></section>
+ ${s.status=="leido"?'<button type="button" class="go" id="story-btn">✨ Crear mi historia de este libro</button>':""}${s.status=="quiero"?'<button type="button" id="unwant">✕ Ya no quiero leerlo</button>':""}<section class="card"><h3>💌 Recomendar este libro</h3><div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div></section>
  <form id="f">
  <h3>¿En qué vas?</h3><div class="states">${Object.entries(EST).map(([k,n])=>`<label><input type="radio" name="s" value="${k}" ${k==s.status?"checked":""}><span>${svg(ST[k])}${n}</span></label>`).join("")}</div>
  <section class="card" id="sec-fm"><h3>¿En qué formato?</h3><div class="states three">${Object.entries(FORMATS).map(([k,f])=>`<label><input type="radio" name="fm" value="${k}" ${k==s.format?"checked":""}><span><i>${f.emoji}</i>${f.name}</span></label>`).join("")}</div></section>
@@ -346,6 +350,7 @@ async function detail(s){nav("library");back();const b=s.books;
   ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value}));
   if(finishedNow)return finished(b.id,true);await library();say("Guardado.")});
  if($("story-btn"))$("story-btn").onclick=run(()=>finished(b.id));
+ if($("unwant"))$("unwant").onclick=run(async()=>{if(await unwant(s)){await library();say("Quitado de «Quiero leer».")}});
  $("del").onclick=run(async()=>{if(!confirm("¿Quitar este libro y tu diario sobre él?"))return;ok(await sb.from("shelves").delete().eq("user_id",me.id).eq("book_id",b.id));await library()});
 }
 // Historia para compartir cuando terminas un libro.
