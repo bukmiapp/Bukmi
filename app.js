@@ -337,7 +337,7 @@ async function detail(s){nav("library");back();const b=s.books;
  <form id="f">
  <h3>¿En qué vas?</h3><div class="states">${Object.entries(EST).map(([k,n])=>`<label><input type="radio" name="s" value="${k}" ${k==s.status?"checked":""}><span>${svg(ST[k])}${n}</span></label>`).join("")}</div>
  <section class="card" id="sec-fm"><h3>¿En qué formato?</h3><div class="states three">${Object.entries(FORMATS).map(([k,f])=>`<label><input type="radio" name="fm" value="${k}" ${k==s.format?"checked":""}><span><i>${f.emoji}</i>${f.name}</span></label>`).join("")}</div></section>
- <section class="card" id="sec-ob"><h3>📍 ¿Dónde lo conseguiste?</h3><div class="states three">${[["libreria","🏪","Librería"],["biblioteca","🏛️","Biblioteca"],["prestamo","🤝","Préstamo"],["regalo","🎁","Regalo"],["digital","📱","Digital"]].map(([k,e,n])=>`<label><input type="radio" name="ob" value="${k}" ${k==note?.obtained?"checked":""}><span><i>${e}</i>${n}</span></label>`).join("")}</div>
+ <section class="card" id="sec-ob"><h3>📍 ¿Dónde lo conseguiste?</h3><div class="states three">${[["libreria","🏪","Librería"],["biblioteca","🏛️","Biblioteca"],["prestamo","🤝","Préstamo"],["regalo","🎁","Regalo"]].map(([k,e,n])=>`<label><input type="radio" name="ob" value="${k}" ${k==note?.obtained?"checked":""}><span><i>${e}</i>${n}</span></label>`).join("")}</div>
   <div id="storebox">${field("store","¿Qué librería?","text",note?.store||"",'maxlength=60 list="stores" placeholder="Nombre de la librería" autocomplete="off"')}<datalist id="stores">${stores.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><small>Suma un sello en tu pasaporte lector 🛂</small></div><small>Solo tú lo ves en la app.</small></section>
  <section class="card" id="sec-pg"><h3>Tu avance</h3><progress id="bar" max="100" value="0"></progress><p id="pct" class="center"></p><div class="row">${field("pg","Página actual","number",s.page||"",'min=0 inputmode="numeric"')}${field("tp","Páginas totales","number",s.pages||b.pages||"",'min=1 max=20000 inputmode="numeric"')}</div></section>
  <section class="card center" id="sec-ra"><h3>Tu nota</h3><div class="stars" aria-hidden="true">★★★★★<i id="fill">★★★★★</i></div><p id="num"></p><input id="ra" type="range" min="0" max="5" step="0.1" value="${note0}" aria-label="Tu nota de 0,5 a 5 estrellas"></section>
@@ -347,7 +347,7 @@ async function detail(s){nav("library");back();const b=s.books;
  <section class="card"><h3>🔒 Mi diario</h3><textarea id="no" rows="4" maxlength="5000" placeholder="Frases, emociones, recuerdos…" aria-label="Diario privado">${esc(note?.body)}</textarea><small>Solo tú lo ves en la app.</small></section>
  <button class="go">Guardar</button></form><button id="del" class="quiet">Quitar de mi biblioteca</button>`;
  const paint=()=>{const k=v.querySelector("[name=s]:checked").value;
-  $("sec-fm").hidden=k=="quiero";$("sec-pg").hidden=k!="leyendo"&&k!="abandonado";$("sec-ra").hidden=k=="quiero";$("sec-ob").hidden=k=="quiero";$("storebox").hidden=v.querySelector("[name=ob]:checked")?.value!="libreria";$("sec-dt").hidden=k=="quiero";
+  $("sec-fm").hidden=k=="quiero";$("sec-pg").hidden=k!="leyendo"&&k!="abandonado";$("sec-ra").hidden=k=="quiero";$("sec-ob").hidden=k=="quiero"||["digital","audio"].includes(v.querySelector("[name=fm]:checked")?.value);$("storebox").hidden=v.querySelector("[name=ob]:checked")?.value!="libreria";$("sec-dt").hidden=k=="quiero";
   const t=+$("tp").value,q=t?Math.min(100,Math.round(100*(+$("pg").value||0)/t)):0;$("bar").value=q;$("pct").textContent=t?q+"% leído":"Escribe las páginas totales para ver tu avance";
   let n=+$("ra").value;if(n>0&&n<.5)$("ra").value=n=.5;$("fill").style.width=n*20+"%";$("num").textContent=n?n.toFixed(1).replace(".",",")+" de 5":"Desliza para poner tu nota"};
  $("f").oninput=$("f").onchange=paint;paint();
@@ -357,7 +357,7 @@ async function detail(s){nav("library");back();const b=s.books;
  $("f").onsubmit=run(async()=>{const rating=+$("ra").value||null;
   const status=v.querySelector("[name=s]:checked").value,finishedNow=status=="leido"&&s.status!="leido";
   ok(await sb.from("shelves").update({status,format:v.querySelector("[name=fm]:checked")?.value||"",page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating,favorite:$("fa").checked,review:$("rv").value}).eq("user_id",me.id).eq("book_id",b.id));
-  const obtained=status=="quiero"?"":v.querySelector("[name=ob]:checked")?.value||"";
+  const obtained=$("sec-ob").hidden?"":v.querySelector("[name=ob]:checked")?.value||"";
   ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value,obtained,store:obtained=="libreria"?$("store").value.trim():""}));
   if(finishedNow)return finished(b.id,true);await library();say("Guardado.")});
  if($("story-btn"))$("story-btn").onclick=run(()=>finished(b.id));
