@@ -113,6 +113,14 @@ textarea{resize:vertical}button.quiet{border:0;background:none;text-decoration:u
 .pring{width:76px;height:76px;flex:none;border-radius:50%;background:conic-gradient(#EAAE92 var(--q),#8883 0);display:grid;place-items:center}.pring span{width:60px;height:60px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:700}
 .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.quick button{margin:0;padding:0;border:0;background:none;font-size:13px;min-width:0}.quick span{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 6px;border-radius:20px;background:var(--soft)}.quick svg{width:28px;height:28px;fill:none;stroke:var(--acc);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .foryou{display:flex;justify-content:space-between;align-items:center;text-align:left;border:0}.foryou b,.foryou small{display:block}.foryou small{opacity:.65;font-size:13px}.foryou i{font-style:normal;font-size:28px;opacity:.5}
+.edit-head{background:linear-gradient(135deg,#FFD9C4 0%,#F3C6DD 50%,#C9C2F2 100%);color:#2a2340;border-radius:28px;padding:18px}.edit-head h1{margin:0;font-size:30px}.edit-head p{margin:4px 0 0;font-size:14px;opacity:.75}
+.edit h2{margin:0 0 8px;font:700 18px 'DM Sans',sans-serif}.edit label{font-size:13px;font-weight:700}.edit input,.edit textarea{font-weight:400;font-size:16px;border-color:#8884;background:var(--bg)}.edit textarea{resize:vertical}
+.edit .chips span{border-color:#8884;font-size:14px}.edit .row label{min-width:0}
+.edit .switch{display:flex;align-items:center;gap:12px;margin:0}.switch>span{flex:1}.switch b,.switch small{display:block}.switch b{font-size:15px}.switch small{font-weight:400;opacity:.65}
+.edit .switch input{-webkit-appearance:none;appearance:none;width:52px;height:30px;flex:none;margin:0;padding:0;border:0;border-radius:99px;background:#8886;position:relative;transition:background .2s}
+.switch input::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .2s}.edit .switch input:checked{background:var(--acc)}.switch input:checked::after{left:25px}
+.stepper{display:flex;align-items:center;justify-content:center;gap:16px}.stepper button{width:48px;height:48px;margin:0;padding:0;border:0;border-radius:50%;background:var(--soft);font-size:24px}.edit .stepper input{width:90px;margin:0;text-align:center;font-size:28px;font-weight:700;border:0;background:none;-moz-appearance:textfield}
+.club{font-weight:700;opacity:1!important}
 </style></head><body>
 <button id="goback" aria-label="Volver atrás" hidden>← Volver</button>
 <main><p id="msg" role="status"></p><div id="v">Cargando…</div></main><nav id="nav" hidden></nav>

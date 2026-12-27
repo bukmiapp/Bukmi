@@ -306,6 +306,7 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
   ["✍️","Con opinión",all.some(s=>s.review),"Escribe una reseña"],["⭐","Paladar crítico",rated.length>=10,"Califica 10 libros"],["🏆","Meta cumplida",d.read.length>=prof.goal,`Termina ${Number(prof.goal)} este año`]];
  v.innerHTML=`<header class="cover-head"><div class="avatar">${pic?`<button id="see" aria-label="Ver foto">${pic}</button>`:'<img src="mascota.png" alt="">'}<label aria-label="Cambiar foto de perfil">📷<input id="photo" type="file" accept="image/*"></label></div>
   <h1>${esc(prof.name||prof.username)}</h1><p>@${esc(prof.username)}${prof.city||prof.country?" · 📍 "+esc([prof.city,prof.country].filter(Boolean).join(", ")):""}</p>${prof.bio?`<p><i>${esc(prof.bio)}</i></p>`:""}
+  ${prof.in_club?`<p class="club">📚 ${prof.club?"Club "+esc(prof.club.replace(/^club\s+/i,"")):"En un club de lectura"}</p>`:""}
   <div class="fans"><button data-c="followers"><b>${Number(fans.followers)}</b> seguidores</button><button data-c="following"><b>${Number(fans.following)}</b> siguiendo</button><button data-c="all" aria-label="Buscar lectores">＋ Buscar</button></div>${prof.genres?`<div class="tags">${prof.genres.split(", ").map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}</header>
  <div class="stats three">${[[read.length,"leídos"],[d.read.length+"/"+Number(prof.goal),"meta "+year],[average,"promedio"]].map(([n,t])=>`<div><b>${n}</b><small>${t}</small></div>`).join("")}</div>
  ${type?`<button class="persona" id="persona" style="background:${type.color}"><span>${type.emoji}</span><div><small>Mi personalidad lectora</small><b>${type.name}</b></div></button>`:""}
@@ -323,11 +324,21 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
    prof=ok(await sb.from("profiles").update({avatar:path}).eq("id",me.id).select().single());
    if(old)await sb.storage.from("avatars").remove([old]);await profile();say("Foto guardada.")},profile)});
 }
+const GENRE_ICON=["📖","💘","🔪","🕵️","🐉","🚀","👻","🏰","🎒","🏛️","🌸","👤","🧠","🌱","💼","💥"];
 function editProfile(){
- v.innerHTML=`<h1>Editar perfil</h1><form id="f">${field("name","Nombre","text",prof.name,"maxlength=60")}${field("username","Usuario (sin @)","text",prof.username,'required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none"')}${field("bio","Biografía","text",prof.bio,"maxlength=300")}${field("country","País","text",prof.country)}${field("city","Ciudad (opcional)","text",prof.city)}<p>Géneros favoritos (toca los que te gustan)</p><div class="chips">${GENRES.map(g=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${g}</span></label>`).join("")}</div>${field("goal","Meta anual","number",prof.goal,"min=1 max=1000")}
- <label><input type="checkbox" id="pub" ${prof.is_public?"checked":""}> Perfil público</label><button class="go">Guardar</button></form><button id="back">Volver</button><button id="out">Cerrar sesión</button><button id="kill" class="quiet">Eliminar mi cuenta</button>`;
+ const sw=(id,title,text,on)=>`<label class="switch"><span><b>${title}</b><small>${text}</small></span><input type="checkbox" id="${id}" ${on?"checked":""}></label>`;
+ v.innerHTML=`<header class="edit-head"><h1>Editar perfil ✏️</h1><p>Cuéntale a Bukmi quién eres como lectora o lector.</p></header><form id="f" class="edit">
+ <section class="panel"><h2>Sobre ti</h2>${field("name","Nombre","text",prof.name,"maxlength=60")}${field("username","Usuario (sin @)","text",prof.username,'required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none"')}<label>Biografía<textarea id="bio" rows="3" maxlength="300" placeholder="¿Qué historias te atrapan?">${esc(prof.bio)}</textarea></label><div class="row">${field("country","País","text",prof.country)}${field("city","Ciudad","text",prof.city,'placeholder="Opcional"')}</div></section>
+ <section class="panel"><h2>Tus géneros</h2><div class="chips">${GENRES.map((g,i)=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${GENRE_ICON[i]} ${g}</span></label>`).join("")}</div></section>
+ <section class="panel"><h2>Club de lectura</h2>${sw("inclub","Pertenezco a un club","Aparecerá en tu perfil",prof.in_club)}<div id="clubbox">${field("club","Nombre del club","text",prof.club,'maxlength=60 placeholder="Ej.: Las Trasnochadoras"')}</div></section>
+ <section class="panel"><h2>Meta anual</h2><div class="stepper"><button type="button" data-step="-1" aria-label="Un libro menos">−</button><input id="goal" type="number" min="1" max="1000" value="${Number(prof.goal)}" aria-label="Libros al año"><button type="button" data-step="1" aria-label="Un libro más">+</button></div><p class="center"><small>libros al año</small></p></section>
+ <section class="panel">${sw("pub","Perfil público","Otras personas podrán encontrarte. Tu diario nunca se ve.",prof.is_public)}</section>
+ <button class="go save">Guardar cambios</button></form>
+ <button id="back">Cancelar</button><button id="out">Cerrar sesión</button><button id="kill" class="quiet">Eliminar mi cuenta</button>`;
+ const club=()=>{$("clubbox").hidden=!$("inclub").checked};$("inclub").onchange=club;club();
+ v.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{$("goal").value=Math.max(1,Math.min(1000,(+$("goal").value||12)+Number(b.dataset.step)))});
  scrollTo(0,0);$("back").onclick=run(profile);
- $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.is_public=$("pub").checked;
+ $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.is_public=$("pub").checked;p.in_club=$("inclub").checked;p.club=p.in_club?$("club").value.trim():"";
   p.username=$("username").value.trim().toLowerCase();if(p.username!=prof.username&&!ok(await sb.rpc("username_free",{u:p.username})))return say("Ese nombre de usuario ya existe.");
   prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());await profile();say("Perfil guardado.")});
  $("out").onclick=run(async()=>{ok(await sb.auth.signOut())});
