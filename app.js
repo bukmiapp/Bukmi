@@ -110,7 +110,7 @@ const seen=y=>{try{return localStorage.getItem("bukmi-type-"+me.id)==y}catch{ret
 async function home(){nav("home");last=home;const all=await mine();
  const by=k=>all.filter(s=>s.status==k),now=by("leyendo"),read=by("leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||""))),want=by("quiero");
  const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal));
- const pic=await face(56),rows=[];
+ const pic=await face(56),rows=[],got=(await sb.rpc("my_recs")).data,recs=Array.isArray(got)?got:[];
  const key=s=>rows.push(s)-1;
  const tile=s=>`<button class="mini" data-i="${key(s)}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):esc(s.books.title)}${s.spicy>0?" "+"🌶️".repeat(s.spicy):""}</small></button>`;
  const shelf=(title,list)=>list.length?`<h2>${title}</h2><div class="shelf">${list.slice(0,12).map(tile).join("")}</div>`:"";
@@ -131,9 +131,12 @@ async function home(){nav("home");last=home;const all=await mine();
  ${now.length?"":'<section class="panel center"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
  <section class="panel meta"><div><small>Tu meta lectora ${y}</small><b>${n} de ${Number(prof.goal)} libros</b><small>${left<=0?"¡La cumpliste! 🎉":left==1?"¡Solo te queda uno!":`Te faltan ${left} libros`}</small></div><div class="pring" style="--q:${q}%"><span>${q}%</span></div></section>
  <div class="quick">${quick.map(([go,t,d])=>`<button data-go="${go}">${icon(d)}${t}</button>`).join("")}</div>
+ ${recs.length?`<h2>💌 Te recomendaron</h2>${recs.map((r,i)=>`<div class="rec card"><button type="button" class="recbook" data-rec="${i}">${cover(r)}<span><b>${esc(r.title)}</b><small>${esc(r.author)}</small><small class="from">De ${esc(r.sender.split(" ")[0])}${r.message?": “"+esc(r.message)+"”":""}</small></span></button><button type="button" class="recx" data-recx="${i}" aria-label="Quitar recomendación">✕</button></div>`).join("")}`:""}
  <button class="panel foryou" data-go="foryou"><span><b>Para ti</b><small>Libros que te pueden gustar</small></span><i>›</i></button>
  ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
+ v.querySelectorAll("[data-rec]").forEach(b=>b.onclick=run(()=>{const {work_key,title,author,cover_id,cover_url}=recs[b.dataset.rec];return add({work_key,title,author,cover_id,cover_url},home)}));
+ v.querySelectorAll("[data-recx]").forEach(b=>b.onclick=run(async()=>{ok(await sb.from("recs").delete().eq("id",recs[b.dataset.recx].id));await home()}));
  if($("season"))$("season").onclick=run(()=>miss>0?search():wrapped(season));
  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,profile,wishlist,wrapped,shelves,battle,passport,foryou:forYou})[b.dataset.go]()))}
 // Lista de deseos: se eligen libros «quiero leer» y se comparten como mensaje o imagen.
@@ -233,6 +236,17 @@ function search(again=""){nav("search");last=search;
   box.querySelectorAll("button").forEach(c=>c.onclick=()=>{$("q").value=c.textContent;go()})}).catch(()=>{});
 }
 // Tocar un libro solo lo muestra: se guarda cuando la persona elige.
+// Recomendar dentro de Bukmi a las personas que sigues; les aparece en su inicio.
+async function recommend(b){const box=$("inapp");if(!box)return;
+ const ids=ok(await sb.from("follows").select("followed").eq("follower",me.id)).map(f=>f.followed);
+ const people=ids.length?ok(await sb.from("profiles").select("id,name").in("id",ids)):[];if(!box.isConnected)return;
+ if(!people.length){box.innerHTML="<p><small>Sigue a alguien en Comunidad para recomendarle libros aquí.</small></p>";return}
+ box.innerHTML=`<p><b>En Bukmi</b></p><div class="known" role="group" aria-label="¿A quién?">${people.map(p=>`<button type="button" data-to="${p.id}" aria-pressed="false">${esc((p.name||"Sin nombre").split(" ").slice(0,2).join(" "))}</button>`).join("")}</div><input id="recmsg" maxlength="140" placeholder="Mensaje (opcional): te va a encantar…" aria-label="Mensaje opcional"><button type="button" class="go" id="recsend" disabled>Enviar recomendación</button><p><small id="recok" role="status"></small></p>`;
+ const send=$("recsend"),picked=()=>[...box.querySelectorAll("[data-to].on")];
+ box.querySelectorAll("[data-to]").forEach(p=>p.onclick=()=>{p.setAttribute("aria-pressed",p.classList.toggle("on"));send.disabled=!picked().length});
+ send.onclick=run(async()=>{send.disabled=true;const message=$("recmsg").value.trim(),chosen=picked();
+  for(const p of chosen){const {error}=await sb.from("recs").insert({to_id:p.dataset.to,book_id:b.id,message});if(error&&error.code!="23505"){send.disabled=false;throw error}}
+  chosen.forEach(p=>{p.classList.remove("on");p.setAttribute("aria-pressed",false)});$("recmsg").value="";$("recok").textContent="¡Enviado! 💌 Le aparecerá en su inicio."})}
 async function add(b,from,direct){
  const found=ok(await sb.from("books").select("*").eq("work_key",b.work_key).maybeSingle());
  const mineAlready=found&&ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id).eq("book_id",found.id).maybeSingle());
@@ -338,7 +352,7 @@ async function detail(s){nav("library");back();const b=s.books;
  const note0=Number(s.rating)||0;
  v.innerHTML=`<div class="hero">${cover(b)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p><p class="gen">${gen?general(gen):"Todavía sin calificaciones. ¡Pon la primera!"}</p>${spice?.votes>0?`<p class="hot">Spicy: ${"🌶️".repeat(Math.round(spice.average))} <small>(${Number(spice.votes)})</small></p>`:""}</div>
  <div class="tiles">${[[ST.leyendo,st.reading,"leyendo"],[ST.leido,st.finished,"lo leyeron"],[ST.quiero,st.wanted,"lo quieren"]].map(([d,n,t])=>`<div>${svg(d)}<b>${Number(n)}</b><small>${t}</small></div>`).join("")}</div>
- ${s.status=="leido"?'<button type="button" class="go" id="story-btn">✨ Crear mi historia de este libro</button>':""}${s.status=="quiero"?'<button type="button" id="unwant">✕ Ya no quiero leerlo</button>':""}<section class="card"><h3>💌 Recomendar este libro</h3><div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div></section>
+ ${s.status=="leido"?'<button type="button" class="go" id="story-btn">✨ Crear mi historia de este libro</button>':""}${s.status=="quiero"?'<button type="button" id="unwant">✕ Ya no quiero leerlo</button>':""}<section class="card"><h3>💌 Recomendar este libro</h3><div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div><div id="inapp"></div></section>
  <form id="f">
  <h3>¿En qué vas?</h3><div class="states">${Object.entries(EST).map(([k,n])=>`<label><input type="radio" name="s" value="${k}" ${k==s.status?"checked":""}><span>${svg(ST[k])}${n}</span></label>`).join("")}</div>
  <section class="card" id="sec-fm"><h3>¿En qué formato?</h3><div class="states three">${Object.entries(FORMATS).map(([k,f])=>`<label><input type="radio" name="fm" value="${k}" ${k==s.format?"checked":""}><span><i>${f.emoji}</i>${f.name}</span></label>`).join("")}</div></section>
@@ -360,6 +374,7 @@ async function detail(s){nav("library");back();const b=s.books;
  $("f").oninput=$("f").onchange=paint;paint();
  const msg=`Te recomiendo leer «${b.title}»${b.author?" de "+b.author:""} 📚${note0?` Yo le puse ★ ${String(note0).replace(".",",")} de 5.`:""} (desde Bukmi)`;
  $("wsp").href="https://wa.me/?text="+encodeURIComponent(msg);
+ recommend(b).catch(()=>{});
  shareBtn($("share"),shareCard(b,note0).catch(()=>shareCard({...b,cover_id:null,cover_url:null},note0)),msg);
  $("f").onsubmit=run(async()=>{const rating=+$("ra").value||null;
   const status=v.querySelector("[name=s]:checked").value,finishedNow=status=="leido"&&s.status!="leido";
