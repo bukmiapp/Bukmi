@@ -4,6 +4,7 @@ const $=i=>document.getElementById(i), v=$("v");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const say=t=>{$("msg").textContent=t;if(t)scrollTo(0,0)};
 const EST={quiero:"Quiero leer",leyendo:"Estoy leyendo",leido:"Leído",abandonado:"Abandonado"};
+const GENRES=["Novela","Romance","Thriller","Policial","Fantasía","Ciencia ficción","Terror","Histórica","Juvenil","Clásicos","Poesía","Biografía","No ficción","Autoayuda","Cómic y manga"];
 const field=(id,label,type="text",val="",extra="")=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
 const mascot=(t,p="mascota")=>`<div class="brand"><img src="${p}.png" alt="" style="max-width:150px"><p>${t}</p></div>`;
 const cover=b=>Number(b.cover_id)>0?`<img src="https://covers.openlibrary.org/b/id/${Number(b.cover_id)}-M.jpg" alt="">`:`<div class="nocover"></div>`;
@@ -96,9 +97,9 @@ async function detail(s){nav("library");const b=s.books;
 }
 async function profile(){nav("profile");const pic=await face(120);
  v.innerHTML=`<div style="text-align:center">${pic||'<img src="mascota.png" alt="" style="width:120px">'}<h1>@${esc(prof.username)}</h1></div>
- <label class="card" style="display:block;text-align:center">📷 ${prof.avatar?"Cambiar":"Agregar"} foto de perfil<input id="photo" type="file" accept="image/*"></label><form id="f">${field("name","Nombre","text",prof.name,"maxlength=60")}${field("bio","Biografía","text",prof.bio,"maxlength=300")}${field("country","País","text",prof.country)}${field("city","Ciudad (opcional)","text",prof.city)}${field("genres","Géneros favoritos","text",prof.genres)}${field("goal","Meta anual","number",prof.goal,"min=1 max=1000")}
+ <label class="card" style="display:block;text-align:center">📷 ${prof.avatar?"Cambiar":"Agregar"} foto de perfil<input id="photo" type="file" accept="image/*"></label><form id="f">${field("name","Nombre","text",prof.name,"maxlength=60")}${field("bio","Biografía","text",prof.bio,"maxlength=300")}${field("country","País","text",prof.country)}${field("city","Ciudad (opcional)","text",prof.city)}<p>Géneros favoritos (toca los que te gustan)</p><div class="chips">${GENRES.map(g=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${g}</span></label>`).join("")}</div>${field("goal","Meta anual","number",prof.goal,"min=1 max=1000")}
  <label><input type="checkbox" id="pub" ${prof.is_public?"checked":""}> Perfil público</label><button class="go">Guardar</button></form><button id="out">Cerrar sesión</button><button id="kill">Eliminar mi cuenta</button>`;
- $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city","genres"].map(k=>[k,$(k).value.trim()]));p.goal=+$("goal").value||12;p.is_public=$("pub").checked;
+ $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.is_public=$("pub").checked;
   prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());say("Perfil guardado.")});
  $("photo").onchange=run(async()=>{const file=$("photo").files[0];if(!file)return;say("Subiendo foto…");
   const old=prof.avatar,path=`${me.id}/${Date.now()}.jpg`;

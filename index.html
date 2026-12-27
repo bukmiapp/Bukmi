@@ -24,6 +24,9 @@ progress::-webkit-progress-bar{background:var(--soft)}progress::-webkit-progress
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card)}
 nav button{font-size:12px;padding:8px 2px;border:0}
 nav button.on{background:var(--soft);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips input{position:absolute;opacity:0;width:1px}
+.chips span{display:block;padding:8px 14px;border-radius:99px;border:1px solid var(--acc);background:var(--card)}
+.chips input:checked+span{background:var(--acc);color:var(--on);font-weight:700}.chips input:focus-visible+span{outline:2px solid #EAAE92}
 </style></head><body>
 <main><p id="msg" role="status"></p><div id="v">Cargando…</div></main><nav id="nav" hidden></nav>
 <script type="module" src="app.js"></script></body></html>
