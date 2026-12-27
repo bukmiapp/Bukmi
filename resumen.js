@@ -70,7 +70,7 @@ function drawCover(x,img,title,px,py,w,h){x.fillStyle="#F7F5F0";x.fillRect(px,py
 const toFile=(c,name)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(new File([b],name,{type:"image/png"})):no(new Error("sin imagen")),"image/png"));
 // Logo sin recuadro. Sobre los fondos de color, solo las letras oscuras pasan a crema; el personaje no cambia.
 const cream=new WeakMap();
-function footer(x,logo){if(!logo)return;if(cream.has(logo))return put(x,cream.get(logo));const c=document.createElement("canvas");c.width=logo.width;c.height=logo.height;const l=c.getContext("2d");l.drawImage(logo,0,0);
+function footer(x,logo,light){if(!logo)return;if(light)return put(x,logo);if(cream.has(logo))return put(x,cream.get(logo));const c=document.createElement("canvas");c.width=logo.width;c.height=logo.height;const l=c.getContext("2d");l.drawImage(logo,0,0);
  const top=Math.round(c.height*0.744),img=l.getImageData(0,top,c.width,c.height-top),p=img.data;
  for(let i=0;i<p.length;i+=4)if(p[i]<90&&p[i+1]<90&&p[i+2]<90){p[i]=247;p[i+1]=245;p[i+2]=240}
  l.putImageData(img,0,top);cream.set(logo,c);put(x,c)}
@@ -109,26 +109,30 @@ function paintYear(x,data,year,covers,logo,s=99){
 export async function yearCard(data,year,covers,logo){
  const [c,x]=canvas("#176F76");paintYear(x,data,year,covers,logo);return toFile(c,`bukmi-mi-${year}.png`);
 }
+// Colores de la tarjeta de personalidad. Cada persona elige el suyo.
+export const THEMES={aqua:{name:"Celeste",bg:"#85CED1",ink:"#12343B",box:"#F7F5F0",label:"#14606A",light:true},
+ burdeo:{name:"Burdeo",bg:"#6D1F33",ink:"#F7F5F0",box:"#F7F5F0",label:"#6D1F33",light:false},
+ nube:{name:"Blanco nube",bg:"#F0EEE9",ink:"#202829",box:"#FFFFFF",label:"#176F76",light:true}};
 // Tarjeta de personalidad en el segundo "s" de la animación (sin "s": quieta, con todo a la vista).
-function paintType(x,data,year,logo,s=99){
+function paintType(x,data,year,logo,s=99,theme=THEMES.aqua){
  const t=data.type;
  const still=s>=99, m=still?0:s;
- x.textAlign="center";x.fillStyle=t.color;x.fillRect(0,0,W,H);
- x.fillStyle="#ffffff18";[[80,230,210],[1030,560,170],[60,1250,150],[960,1500,90]].forEach(([px,py,r],i)=>{x.beginPath();x.arc(px+Math.sin(m*1.1+i*2)*40,py+Math.cos(m*.9+i)*55,r,0,7);x.fill()});
- x.font=sans(34);for(let i=0;i<9;i++){x.save();x.globalAlpha=still?.5:.25+.6*Math.abs(Math.sin(m*2+i*1.7));x.fillStyle="#F7F5F0";x.fillText("✦",90+(i*397)%920,120+(i*523)%1480);x.restore()}
- x.fillStyle="#F7F5F0";x.font=sans(44);x.fillText(`En ${year} fui…`,540,140);
- x.save();const pop=still?1:.6+.4*ease(s,0,.8);x.translate(540,340+Math.sin(m*2.4)*16);x.rotate(still?0:Math.sin(m*1.8)*.09);x.scale(pop,pop);x.fillStyle="#F7F5F0";x.font=sans(230);x.fillText(t.emoji,0,80);x.restore();
- let y;x.font=serif(108);show(x,s,.5,()=>{x.fillStyle="#F7F5F0";y=wrap(x,t.name,540,560,2,112)});
+ x.textAlign="center";x.fillStyle=theme.bg;x.fillRect(0,0,W,H);
+ x.fillStyle=theme.light?theme.ink+"12":"#ffffff18";[[80,230,210],[1030,560,170],[60,1250,150],[960,1500,90]].forEach(([px,py,r],i)=>{x.beginPath();x.arc(px+Math.sin(m*1.1+i*2)*40,py+Math.cos(m*.9+i)*55,r,0,7);x.fill()});
+ x.font=sans(34);for(let i=0;i<9;i++){x.save();x.globalAlpha=still?.5:.25+.6*Math.abs(Math.sin(m*2+i*1.7));x.fillStyle=theme.ink;x.fillText("✦",90+(i*397)%920,120+(i*523)%1480);x.restore()}
+ x.fillStyle=theme.ink;x.font=sans(44);x.fillText(`En ${year} fui…`,540,140);
+ x.save();const pop=still?1:.6+.4*ease(s,0,.8);x.translate(540,340+Math.sin(m*2.4)*16);x.rotate(still?0:Math.sin(m*1.8)*.09);x.scale(pop,pop);x.fillStyle=theme.ink;x.font=sans(230);x.fillText(t.emoji,0,80);x.restore();
+ let y;x.font=serif(108);show(x,s,.5,()=>{x.fillStyle=theme.ink;y=wrap(x,t.name,540,560,2,112)});
  y??=560+112;x.font=sans(44);const textY=y;y+=x.measureText(t.text).width>1760?174:x.measureText(t.text).width>880?116:58;
- show(x,s,1.1,()=>{x.fillStyle="#F7F5F0";x.font=sans(44);wrap(x,t.text,540,textY,3,58,880)});
+ show(x,s,1.1,()=>{x.fillStyle=theme.ink;x.font=sans(44);wrap(x,t.text,540,textY,3,58,880)});
  y+=20;[["MI SUPERPODER",t.power],["MI DEBILIDAD",t.weak],["MI FRASE","«"+t.phrase+"»"]].forEach(([label,value],i)=>{const top=y;y+=215;
-  show(x,s,1.7+i*.6,()=>{x.fillStyle="#F7F5F0";x.beginPath();x.roundRect?.(80,top,920,190,36);x.fill();
-  x.fillStyle=t.color;x.font=sans(32,"700");x.fillText(label,540,top+55);x.fillStyle="#202829";x.font=sans(40);wrap(x,value,540,top+112,2,48,850)})});
- if(data.mix.length)show(x,s,3.6,()=>{x.fillStyle="#F7F5F0";x.font=sans(40,"700");wrap(x,data.mix.map(m=>`${m[1]}% ${m[0]}`).join("  ·  "),540,y+55,2,52)});
- footer(x,logo);
+  show(x,s,1.7+i*.6,()=>{x.fillStyle=theme.box;x.beginPath();x.roundRect?.(80,top,920,190,36);x.fill();
+  x.fillStyle=theme.label;x.font=sans(32,"700");x.fillText(label,540,top+55);x.fillStyle="#202829";x.font=sans(40);wrap(x,value,540,top+112,2,48,850)})});
+ if(data.mix.length)show(x,s,3.6,()=>{x.fillStyle=theme.ink;x.font=sans(40,"700");wrap(x,data.mix.map(m=>`${m[1]}% ${m[0]}`).join("  ·  "),540,y+55,2,52)});
+ footer(x,logo,theme.light);
 }
-export async function typeCard(data,year,topImg,logo){
- const [c,x]=canvas(data.type.color);paintType(x,data,year,logo);return toFile(c,"bukmi-personalidad.png");
+export async function typeCard(data,year,topImg,logo,theme){
+ const [c,x]=canvas("#000");paintType(x,data,year,logo,99,theme);return toFile(c,"bukmi-personalidad.png");
 }
 // Anima una tarjeta en pantalla y graba los primeros 6 segundos. Devuelve el video, o null si el teléfono no puede grabar.
 function record(view,paint,name){
@@ -148,5 +152,5 @@ function record(view,paint,name){
   catch{rec=null;done(null)}
   requestAnimationFrame(frame)});
 }
-export const typeVideo=(view,data,year,logo)=>record(view,(x,s)=>paintType(x,data,year,logo,s),"bukmi-personalidad.mp4");
+export const typeVideo=(view,data,year,logo,theme)=>record(view,(x,s)=>paintType(x,data,year,logo,s,theme),"bukmi-personalidad.mp4");
 export const yearVideo=(view,data,year,covers,logo)=>record(view,(x,s)=>paintYear(x,data,year,covers,logo,s),`bukmi-mi-${year}.mp4`);
