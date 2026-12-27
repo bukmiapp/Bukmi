@@ -55,7 +55,8 @@ export function summary(all,year){
  const formats=count(read.map(s=>s.format)),known=formats.reduce((t,f)=>t+f[1],0);
  let format=null;
  if(known){const [key,n]=formats[0];format={...(n/known>=0.6?FORMATS[key]:HYBRID),mix:formats.map(([k,n])=>`${FORMATS[k].name} ${Math.round(100*n/known)}%`).join(" · ")}}
- return {read,average,top,genres,mix,type,format,favorites:read.filter(s=>s.favorite).length};
+ const author=count(read.map(s=>s.books?.author).filter(a=>a&&!/desconocid|unknown/i.test(a)))[0];
+ return {read,average,top,genres,mix,type,format,author:author?.[1]>1?author:null,favorites:read.filter(s=>s.favorite).length};
 }
 
 const W=1080,H=1920;
@@ -68,61 +69,84 @@ function drawCover(x,img,title,px,py,w,h){x.fillStyle="#F7F5F0";x.fillRect(px,py
  else{x.fillStyle="#202829";x.font=serif(Math.round(w/8));wrap(x,title,px+w/2,py+h/3,4,Math.round(w/7),w-20)}}
 const toFile=(c,name)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(new File([b],name,{type:"image/png"})):no(new Error("sin imagen")),"image/png"));
 // Logo sin recuadro. Sobre los fondos de color, solo las letras oscuras pasan a crema; el personaje no cambia.
-function footer(x,logo){if(!logo)return;const c=document.createElement("canvas");c.width=logo.width;c.height=logo.height;const l=c.getContext("2d");l.drawImage(logo,0,0);
+const cream=new WeakMap();
+function footer(x,logo){if(!logo)return;if(cream.has(logo))return put(x,cream.get(logo));const c=document.createElement("canvas");c.width=logo.width;c.height=logo.height;const l=c.getContext("2d");l.drawImage(logo,0,0);
  const top=Math.round(c.height*0.744),img=l.getImageData(0,top,c.width,c.height-top),p=img.data;
  for(let i=0;i<p.length;i+=4)if(p[i]<90&&p[i+1]<90&&p[i+2]<90){p[i]=247;p[i+1]=245;p[i+2]=240}
- l.putImageData(img,0,top);const h=220,w=h*c.width/c.height;x.drawImage(c,540-w/2,1678,w,h)}
+ l.putImageData(img,0,top);cream.set(logo,c);put(x,c)}
+const put=(x,c)=>{const h=220,w=h*c.width/c.height;x.drawImage(c,540-w/2,1678,w,h)};
+const ease=(s,from,len=.6)=>{const p=Math.max(0,Math.min(1,(s-from)/len));return 1-(1-p)**3};
+const show=(x,s,from,draw,dy=60)=>{const p=ease(s,from);if(!p)return;x.save();x.globalAlpha=p;x.translate(0,(1-p)*dy);draw();x.restore()};
 
-export async function yearCard(data,year,covers,logo){
- const [c,x]=canvas("#176F76");
- x.fillStyle="#F2D6C8";x.font=serif(84);x.fillText(`Mi ${year} en libros`,540,170);
- x.fillStyle="#F7F5F0";x.font=serif(300);x.fillText(String(data.read.length),540,470);
+// Resumen del año en el segundo "s" de la animación (sin "s": quieto, con todo a la vista).
+const MAX=35;
+function paintYear(x,data,year,covers,logo,s=99){
+ const still=s>=99, m=still?0:s;
+ x.textAlign="center";x.fillStyle="#176F76";x.fillRect(0,0,W,H);
+ x.font=sans(34);for(let i=0;i<10;i++){x.save();x.globalAlpha=still?.4:.15+.6*Math.abs(Math.sin(m*2+i*1.7));x.fillStyle="#F2D6C8";x.fillText("✦",60+(i*431)%960,90+(i*577)%1560);x.restore()}
+ show(x,s,0,()=>{x.fillStyle="#F2D6C8";x.font=serif(84);x.fillText(`Mi ${year} en libros`,540,170)},-50);
+ x.fillStyle="#F7F5F0";x.font=serif(300);x.fillText(String(Math.round(data.read.length*ease(s,.2,1.8))),540,470);
  x.font=sans(52);x.fillText(data.read.length==1?"libro leído":"libros leídos",540,545);
  const facts=[data.favorites?`♥ ${data.favorites} ${data.favorites==1?"favorito":"favoritos"}`:"",data.average?`★ ${data.average.toFixed(1).replace(".",",")} promedio`:""].filter(Boolean).join("  ·  ");
- x.font=sans(44,"700");x.fillStyle="#EAAE92";x.fillText(facts,540,625);
- if(data.format){x.fillStyle="#F7F5F0";x.font=sans(36);x.fillText(`${data.format.emoji} ${data.format.title}`,540,678)}
- const n=Math.min(8,covers.length),cols=Math.min(4,n),w=220,h=330;
- for(let i=0;i<n;i++){const row=Math.floor(i/4),inRow=Math.min(cols,n-row*4),px=540-(inRow*240-20)/2+(i%4)*240,py=700+row*390;
-  drawCover(x,covers[i].img,covers[i].title,px,py,w,h);x.fillStyle="#EAAE92";x.fillRect(60,py+h,960,22)}
- if(data.type){x.fillStyle="#F7F5F0";x.font=sans(40);x.fillText("Mi personalidad lectora",540,1545);x.font=serif(64);x.fillText(`${data.type.emoji} ${data.type.name}`,540,1625,1000)}
- footer(x,logo);return toFile(c,`bukmi-mi-${year}.png`);
+ show(x,s,.8,()=>{x.font=sans(44,"700");x.fillStyle="#EAAE92";x.fillText(facts,540,620);
+  if(data.format){x.fillStyle="#F7F5F0";x.font=sans(36);x.fillText(`${data.format.emoji} ${data.format.title}`,540,672)}},20);
+ // Las repisas: se achican solas para que quepan todos los libros.
+ const n=Math.min(MAX,covers.length),cols=n<=4?Math.max(n,1):n<=8?4:n<=15?5:n<=24?6:7,rows=Math.ceil(n/cols);
+ const gap=cols>5?14:22,h=Math.min(330,(760-rows*46)/rows,((940-(cols-1)*gap)/cols)*1.5),w=h/1.5,first=710+(760-rows*(h+46))/2;
+ for(let row=0;row<rows;row++){const py=first+row*(h+46),p=ease(s,.6+row*.25,.5);x.fillStyle="#EAAE92";x.fillRect(540-480*p,py+h,960*p,18)}
+ for(let i=0;i<n;i++){const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),px=540-(inRow*(w+gap)-gap)/2+(i%cols)*(w+gap),py=first+row*(h+46);
+  const from=1+i*(2.4/n),p=ease(s,from,.7);if(!p)continue;
+  const float=still||p<1?0:Math.sin(m*2.2+i*.8)*5-5;
+  x.save();x.globalAlpha=Math.min(1,p*1.5);x.shadowColor="#0006";x.shadowBlur=16;x.shadowOffsetY=8;
+  drawCover(x,covers[i].img,covers[i].title,px,py+(1-p)*380+float,w,h);x.restore()}
+ if(covers.length>MAX){x.fillStyle="#F7F5F0";x.font=sans(32);x.fillText(`+ ${covers.length-MAX} más`,540,first+rows*(h+46)+2)}
+ const boxes=[data.genres[0]&&["MI GÉNERO FAVORITO",data.genres[0][0]],data.author&&["AUTOR MÁS LEÍDO",data.author[0]]].filter(Boolean);
+ boxes.forEach(([label,value],i)=>show(x,s,3.6+i*.4,()=>{const w=boxes.length>1?455:700,left=540-(boxes.length*w+(boxes.length-1)*30)/2+i*(w+30);
+  x.fillStyle="#F7F5F0";x.beginPath();x.roundRect?.(left,1495,w,170,34);x.fill();
+  x.fillStyle="#176F76";x.font=sans(28,"700");x.fillText(label,left+w/2,1545,w-30);x.fillStyle="#202829";x.font=serif(46);wrap(x,value,left+w/2,1601,2,46,w-40)}));
+ footer(x,logo);
+}
+export async function yearCard(data,year,covers,logo){
+ const [c,x]=canvas("#176F76");paintYear(x,data,year,covers,logo);return toFile(c,`bukmi-mi-${year}.png`);
 }
 // Tarjeta de personalidad en el segundo "s" de la animación (sin "s": quieta, con todo a la vista).
 function paintType(x,data,year,logo,s=99){
- const t=data.type, ease=(from,len=.6)=>{const p=Math.max(0,Math.min(1,(s-from)/len));return 1-(1-p)**3};
- const show=(from,draw)=>{const p=ease(from);if(!p)return;x.save();x.globalAlpha=p;x.translate(0,(1-p)*60);draw();x.restore()};
+ const t=data.type;
  const still=s>=99, m=still?0:s;
  x.textAlign="center";x.fillStyle=t.color;x.fillRect(0,0,W,H);
  x.fillStyle="#ffffff18";[[80,230,210],[1030,560,170],[60,1250,150],[960,1500,90]].forEach(([px,py,r],i)=>{x.beginPath();x.arc(px+Math.sin(m*1.1+i*2)*40,py+Math.cos(m*.9+i)*55,r,0,7);x.fill()});
  x.font=sans(34);for(let i=0;i<9;i++){x.save();x.globalAlpha=still?.5:.25+.6*Math.abs(Math.sin(m*2+i*1.7));x.fillStyle="#F7F5F0";x.fillText("✦",90+(i*397)%920,120+(i*523)%1480);x.restore()}
  x.fillStyle="#F7F5F0";x.font=sans(44);x.fillText(`En ${year} fui…`,540,140);
- x.save();const pop=still?1:.6+.4*ease(0,.8);x.translate(540,340+Math.sin(m*2.4)*16);x.rotate(still?0:Math.sin(m*1.8)*.09);x.scale(pop,pop);x.fillStyle="#F7F5F0";x.font=sans(230);x.fillText(t.emoji,0,80);x.restore();
- let y;x.font=serif(108);show(.5,()=>{x.fillStyle="#F7F5F0";y=wrap(x,t.name,540,560,2,112)});
+ x.save();const pop=still?1:.6+.4*ease(s,0,.8);x.translate(540,340+Math.sin(m*2.4)*16);x.rotate(still?0:Math.sin(m*1.8)*.09);x.scale(pop,pop);x.fillStyle="#F7F5F0";x.font=sans(230);x.fillText(t.emoji,0,80);x.restore();
+ let y;x.font=serif(108);show(x,s,.5,()=>{x.fillStyle="#F7F5F0";y=wrap(x,t.name,540,560,2,112)});
  y??=560+112;x.font=sans(44);const textY=y;y+=x.measureText(t.text).width>1760?174:x.measureText(t.text).width>880?116:58;
- show(1.1,()=>{x.fillStyle="#F7F5F0";x.font=sans(44);wrap(x,t.text,540,textY,3,58,880)});
+ show(x,s,1.1,()=>{x.fillStyle="#F7F5F0";x.font=sans(44);wrap(x,t.text,540,textY,3,58,880)});
  y+=20;[["MI SUPERPODER",t.power],["MI DEBILIDAD",t.weak],["MI FRASE","«"+t.phrase+"»"]].forEach(([label,value],i)=>{const top=y;y+=215;
-  show(1.7+i*.6,()=>{x.fillStyle="#F7F5F0";x.beginPath();x.roundRect?.(80,top,920,190,36);x.fill();
+  show(x,s,1.7+i*.6,()=>{x.fillStyle="#F7F5F0";x.beginPath();x.roundRect?.(80,top,920,190,36);x.fill();
   x.fillStyle=t.color;x.font=sans(32,"700");x.fillText(label,540,top+55);x.fillStyle="#202829";x.font=sans(40);wrap(x,value,540,top+112,2,48,850)})});
- if(data.mix.length)show(3.6,()=>{x.fillStyle="#F7F5F0";x.font=sans(40,"700");wrap(x,data.mix.map(m=>`${m[1]}% ${m[0]}`).join("  ·  "),540,y+55,2,52)});
+ if(data.mix.length)show(x,s,3.6,()=>{x.fillStyle="#F7F5F0";x.font=sans(40,"700");wrap(x,data.mix.map(m=>`${m[1]}% ${m[0]}`).join("  ·  "),540,y+55,2,52)});
  footer(x,logo);
 }
 export async function typeCard(data,year,topImg,logo){
  const [c,x]=canvas(data.type.color);paintType(x,data,year,logo);return toFile(c,"bukmi-personalidad.png");
 }
-// Anima la tarjeta en pantalla y graba los primeros 6 segundos. Devuelve el video, o null si el teléfono no puede grabar.
-export function typeVideo(view,data,year,logo){
+// Anima una tarjeta en pantalla y graba los primeros 6 segundos. Devuelve el video, o null si el teléfono no puede grabar.
+function record(view,paint,name){
  view.width=720;view.height=1280;const x=view.getContext("2d");x.scale(2/3,2/3);
  const mime=["video/mp4;codecs=avc1","video/mp4"].find(m=>globalThis.MediaRecorder?.isTypeSupported(m));
  return new Promise(done=>{let rec,start;const parts=[];
   const frame=now=>{if(!view.isConnected){if(rec?.state=="recording")rec.stop();return}
-   start??=now;const s=(now-start)/1000;paintType(x,data,year,logo,s%8);
-   if(rec?.state=="recording"&&s>=6)rec.stop();requestAnimationFrame(frame)};
-  paintType(x,data,year,logo,0);
+   start??=now;const s=(now-start)/1000,busy=rec?.state=="recording",r=view.getBoundingClientRect();
+   if(busy||(r.bottom>0&&r.top<innerHeight))paint(x,s%8);
+   if(busy&&s>=6)rec.stop();requestAnimationFrame(frame)};
+  paint(x,0);
   try{if(!mime||!view.captureStream)throw 0;
    rec=new MediaRecorder(view.captureStream(30),{mimeType:mime,videoBitsPerSecond:5e6});
    rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-   rec.onstop=()=>done(view.isConnected&&parts.length?new File(parts,"bukmi-personalidad.mp4",{type:"video/mp4"}):null);
+   rec.onstop=()=>done(view.isConnected&&parts.length?new File(parts,name,{type:"video/mp4"}):null);
    rec.onerror=()=>done(null);rec.start()}
   catch{rec=null;done(null)}
   requestAnimationFrame(frame)});
 }
+export const typeVideo=(view,data,year,logo)=>record(view,(x,s)=>paintType(x,data,year,logo,s),"bukmi-personalidad.mp4");
+export const yearVideo=(view,data,year,covers,logo)=>record(view,(x,s)=>paintYear(x,data,year,covers,logo,s),`bukmi-mi-${year}.mp4`);

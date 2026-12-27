@@ -1,6 +1,6 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import {SUPABASE_URL,SUPABASE_KEY,GOOGLE} from "./config.js";
-import {summary,yearCard,typeCard,typeVideo,lookupGenre,FORMATS} from "./resumen.js";
+import {summary,yearCard,typeCard,typeVideo,yearVideo,lookupGenre,FORMATS} from "./resumen.js";
 import * as juegos from "./juegos.js";
 import * as social from "./social.js";
 const $=i=>document.getElementById(i), v=$("v");
@@ -258,7 +258,7 @@ async function wrapped(year){nav("home");back();const all=await mine(),now=new D
  ${d.mix.map(([g,n])=>`<p class="mix">${esc(g)} ${n}%<progress max="100" value="${n}"></progress></p>`).join("")}</section>
  ${d.type?'<section class="panel center"><h3>Comparte tu personalidad ✨</h3><canvas id="anim" class="preview" role="img" aria-label="Tarjeta animada con tu personalidad lectora"></canvas><button id="sv" class="go" disabled>Grabando video…</button><button id="s2" class="link" disabled>Preparando imagen…</button></section>':""}
  ${d.top?`<section class="card book">${cover(d.top.books)}<div><small>Tu libro del año</small><br><b>${esc(d.top.books.title)}</b><br>${esc(d.top.books.author)}</div></section>`:""}
- <h2>Comparte tu resumen</h2><img id="p1" class="preview" alt="Tarjeta con tu resumen" hidden><button id="s1" class="go" disabled>Preparando imagen…</button>`}`;
+ <section class="panel center"><h3>Comparte tus libros 📚</h3><canvas id="anim1" class="preview" role="img" aria-label="Resumen animado con tus libros del año"></canvas><button id="sv1" class="go" disabled>Preparando video…</button><button id="s1" class="link" disabled>Preparando imagen…</button></section>`}`;
  v.querySelectorAll("[data-fm]").forEach(b=>b.onclick=run(async()=>{const ids=d.read.filter(s=>!s.format).map(s=>s.book_id);b.disabled=true;
   ok(await sb.from("shelves").update({format:b.dataset.fm}).eq("user_id",me.id).in("book_id",ids));await wrapped(year)}));
  if($("yr"))$("yr").onchange=run(()=>wrapped($("yr").value));
@@ -266,17 +266,18 @@ async function wrapped(year){nav("home");back();const all=await mine(),now=new D
  if(!d.read.length)return;
  const msg=`Mi ${year} en libros 📚 (desde Bukmi)`;
  const make=async withCovers=>{const logo=await loadImg("logo.png");await document.fonts?.ready;
-  const list=[...d.read].sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,8);
-  const imgs=await Promise.all(list.map(async s=>({title:s.books.title,img:withCovers?await coverImg(s.books):null})));
-  return [await yearCard(d,year,imgs,logo),d.type?await typeCard(d,year,withCovers&&d.top?await coverImg(d.top.books):null,logo):null]};
+  const list=[...d.read].sort((a,b)=>(b.rating||0)-(a.rating||0));
+  const imgs=await Promise.all(list.map(async(s,i)=>({title:s.books.title,img:withCovers&&i<35?await coverImg(s.books):null})));
+  return [await yearCard(d,year,imgs,logo),d.type?await typeCard(d,year,null,logo):null,imgs,logo]};
  const files=make(true).catch(()=>make(false));
- shareBtn($("s1"),files.then(f=>f[0]),msg);
- files.then(f=>{const img=$("p1");if(img){img.src=URL.createObjectURL(f[0]);img.hidden=false}}).catch(()=>{});
- if(!d.type)return;
- shareBtn($("s2"),files.then(f=>f[1]),msg,"Compartir como foto");
- const view=$("anim"),sv=$("sv");
- loadImg("logo.png").then(async logo=>{await document.fonts?.ready;const video=await typeVideo(view,d,year,logo);
-  if(video)shareBtn(sv,Promise.resolve(video),msg,"Compartir video ✨");else sv.hidden=true});
+ shareBtn($("s1"),files.then(f=>f[0]),msg,"Compartir como foto");
+ if(d.type)shareBtn($("s2"),files.then(f=>f[1]),msg,"Compartir como foto");
+ // Los videos se graban de a uno para no exigirle demasiado al teléfono.
+ const ready=(btn,video)=>{if(video)shareBtn(btn,Promise.resolve(video),msg,"Compartir video ✨");else btn.hidden=true};
+ const view=$("anim"),view1=$("anim1"),sv=$("sv"),sv1=$("sv1");
+ files.then(async([,,imgs,logo])=>{
+  if(d.type)ready(sv,await typeVideo(view,d,year,logo));
+  if(view1.isConnected)ready(sv1,await yearVideo(view1,d,year,imgs,logo))}).catch(()=>{sv1.hidden=true;if(sv)sv.hidden=true});
 }
 async function game(name){nav("library");back();const all=await mine();
  juegos[name]({v,esc,cover,all,shareBtn,loadImg,coverImg,open:s=>run(()=>detail(s))()})}
