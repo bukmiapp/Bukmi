@@ -16,10 +16,25 @@ const sb=createClient(SUPABASE_URL,SUPABASE_KEY);
 let me=null, prof=null;
 const face=async size=>{if(!prof.avatar)return"";const {data}=await sb.storage.from("avatars").createSignedUrl(prof.avatar,3600);
  return data?`<img src="${esc(data.signedUrl)}" alt="Tu foto de perfil" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover">`:""};
-async function square(file){const img=new Image(),url=URL.createObjectURL(file);img.src=url;await img.decode();
- const c=document.createElement("canvas");c.width=c.height=400;const m=Math.min(img.width,img.height);
- c.getContext("2d").drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,400,400);URL.revokeObjectURL(url);
- return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("No pude leer la foto")),"image/jpeg",0.85))}
+// Ajuste de la foto: acercar con la barra o con dos dedos, y arrastrar para mover.
+async function cropper(file,save,cancel){const img=new Image(),url=URL.createObjectURL(file);img.src=url;await img.decode();URL.revokeObjectURL(url);
+ v.innerHTML=`<h2 class="center">Ajusta tu foto</h2><canvas id="crop" width="400" height="400" aria-label="Vista previa de tu foto"></canvas>
+ <p class="center">Arrastra para mover</p><label>Acercar<input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></label><button class="go" id="use">Usar esta foto</button><button id="nope">Cancelar</button>`;
+ scrollTo(0,0);
+ const c=$("crop"),x=c.getContext("2d"),base=400/Math.min(img.width,img.height);let z=1,dx=0,dy=0;const pts=new Map();
+ const paint=()=>{const k=base*z,w=img.width*k,h=img.height*k,mx=(w-400)/2,my=(h-400)/2;dx=Math.max(-mx,Math.min(mx,dx));dy=Math.max(-my,Math.min(my,dy));
+  x.clearRect(0,0,400,400);x.drawImage(img,200-w/2+dx,200-h/2+dy,w,h)};
+ const zoom=n=>{z=Math.max(1,Math.min(4,n));$("zoom").value=z;paint()};
+ c.onpointerdown=e=>{c.setPointerCapture?.(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY])};
+ c.onpointermove=e=>{const old=pts.get(e.pointerId);if(!old)return;const other=[...pts].find(p=>p[0]!=e.pointerId)?.[1];
+  if(other){const d0=Math.hypot(old[0]-other[0],old[1]-other[1]),d1=Math.hypot(e.clientX-other[0],e.clientY-other[1]);if(d0)zoom(z*d1/d0)}
+  else{const r=400/c.getBoundingClientRect().width;dx+=(e.clientX-old[0])*r;dy+=(e.clientY-old[1])*r;paint()}
+  pts.set(e.pointerId,[e.clientX,e.clientY])};
+ c.onpointerup=c.onpointercancel=e=>pts.delete(e.pointerId);
+ $("zoom").oninput=()=>zoom(+$("zoom").value);$("nope").onclick=run(cancel);
+ $("use").onclick=run(async()=>{$("use").disabled=true;const blob=await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("No pude leer la foto")),"image/jpeg",0.85));await save(blob)});
+ paint();
+}
 const ok=({data,error})=>{if(error)throw error;return data};
 const run=f=>async e=>{e?.preventDefault?.();say("");try{await f()}catch(x){say("Error: "+(x.message||"inténtalo de nuevo"))}};
 
@@ -210,17 +225,36 @@ async function detail(s){nav("library");const b=s.books;
   await library();if(finishedNow)v.insertAdjacentHTML("afterbegin",mascot("¡Terminaste una historia!","celebra"));else say("Guardado.")});
  $("del").onclick=run(async()=>{if(!confirm("¿Quitar este libro y tu diario sobre él?"))return;ok(await sb.from("shelves").delete().eq("user_id",me.id).eq("book_id",b.id));await library()});
 }
-async function profile(){nav("profile");const pic=await face(120);
- v.innerHTML=`<div style="text-align:center">${pic||'<img src="mascota.png" alt="" style="width:120px">'}<h1>@${esc(prof.username)}</h1></div>
- <label class="card" style="display:block;text-align:center">📷 ${prof.avatar?"Cambiar":"Agregar"} foto de perfil<input id="photo" type="file" accept="image/*"></label><form id="f">${field("name","Nombre","text",prof.name,"maxlength=60")}${field("bio","Biografía","text",prof.bio,"maxlength=300")}${field("country","País","text",prof.country)}${field("city","Ciudad (opcional)","text",prof.city)}<p>Géneros favoritos (toca los que te gustan)</p><div class="chips">${GENRES.map(g=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${g}</span></label>`).join("")}</div>${field("goal","Meta anual","number",prof.goal,"min=1 max=1000")}
- <label><input type="checkbox" id="pub" ${prof.is_public?"checked":""}> Perfil público</label><button class="go">Guardar</button></form><button id="out">Cerrar sesión</button><button id="kill">Eliminar mi cuenta</button>`;
+async function profile(){nav("profile");const [all,pic]=await Promise.all([mine(),face(120)]);
+ const year=String(new Date().getFullYear()),d=summary(all,year),read=all.filter(s=>s.status=="leido"),rated=read.filter(s=>s.rating);
+ const average=rated.length?(rated.reduce((a,s)=>a+Number(s.rating),0)/rated.length).toFixed(1).replace(".",","):"–";
+ const loved=all.filter(s=>s.favorite||Number(s.rating)>=4.5).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,10);
+ const badges=[["🌱","Primera historia",read.length>=1,"Termina 1 libro"],["📚","Estante de 5",read.length>=5,"Termina 5 libros"],["🔥","Devoralibros",read.length>=12,"Termina 12 libros"],
+  ["✍️","Con opinión",all.some(s=>s.review),"Escribe una reseña"],["⭐","Paladar crítico",rated.length>=10,"Califica 10 libros"],["🏆","Meta cumplida",d.read.length>=prof.goal,`Termina ${Number(prof.goal)} este año`]];
+ v.innerHTML=`<header class="cover-head"><div class="avatar">${pic?`<button id="see" aria-label="Ver foto">${pic}</button>`:'<img src="mascota.png" alt="">'}<label aria-label="Cambiar foto de perfil">📷<input id="photo" type="file" accept="image/*"></label></div>
+  <h1>${esc(prof.name||prof.username)}</h1><p>@${esc(prof.username)}${prof.city||prof.country?" · 📍 "+esc([prof.city,prof.country].filter(Boolean).join(", ")):""}</p>${prof.bio?`<p><i>${esc(prof.bio)}</i></p>`:""}</header>
+ <div class="tiles four">${[[read.length,"leídos"],[d.read.length+"/"+Number(prof.goal),"meta "+year],[average,"promedio"],[all.filter(s=>s.favorite).length,"favoritos"]].map(([n,t])=>`<div><b>${n}</b><small>${t}</small></div>`).join("")}</div>
+ ${prof.genres?`<div class="tags">${prof.genres.split(", ").map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}
+ ${d.type?`<button class="persona" id="persona" style="background:${d.type.color}"><span>${d.type.emoji}</span><div><small>Mi personalidad lectora</small><b>${d.type.name}</b></div></button>`:""}
+ ${loved.length?`<h2>Mis amores ♥</h2><div class="shelf">${loved.map((s,i)=>`<button class="mini" data-i="${i}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):"♥"}</small></button>`).join("")}</div>`:""}
+ <h2>Mis logros</h2><div class="badges">${badges.map(([e,n,got,how])=>`<div class="${got?"got":""}"><span>${e}</span><b>${n}</b><small>${got?"¡Conseguido!":how}</small></div>`).join("")}</div>
+ <button class="go" id="edit">✏️ Editar perfil</button>`;
+ v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(loved[b.dataset.i])));
+ if($("persona"))$("persona").onclick=run(()=>wrapped(year));
+ $("edit").onclick=run(async()=>editProfile());
+ if($("see"))$("see").onclick=()=>{const o=document.createElement("button");o.className="viewer";o.setAttribute("aria-label","Cerrar foto");const img=$("see").querySelector("img").cloneNode();img.removeAttribute("style");o.append(img);o.onclick=()=>o.remove();document.body.append(o)};
+ $("photo").onchange=run(async()=>{const file=$("photo").files[0];if(!file)return;
+  await cropper(file,async blob=>{say("Subiendo foto…");const old=prof.avatar,path=`${me.id}/${Date.now()}.jpg`;
+   ok(await sb.storage.from("avatars").upload(path,blob,{contentType:"image/jpeg"}));
+   prof=ok(await sb.from("profiles").update({avatar:path}).eq("id",me.id).select().single());
+   if(old)await sb.storage.from("avatars").remove([old]);await profile();say("Foto guardada.")},profile)});
+}
+function editProfile(){
+ v.innerHTML=`<h1>Editar perfil</h1><form id="f">${field("name","Nombre","text",prof.name,"maxlength=60")}${field("bio","Biografía","text",prof.bio,"maxlength=300")}${field("country","País","text",prof.country)}${field("city","Ciudad (opcional)","text",prof.city)}<p>Géneros favoritos (toca los que te gustan)</p><div class="chips">${GENRES.map(g=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${g}</span></label>`).join("")}</div>${field("goal","Meta anual","number",prof.goal,"min=1 max=1000")}
+ <label><input type="checkbox" id="pub" ${prof.is_public?"checked":""}> Perfil público</label><button class="go">Guardar</button></form><button id="back">Volver</button><button id="out">Cerrar sesión</button><button id="kill" class="quiet">Eliminar mi cuenta</button>`;
+ scrollTo(0,0);$("back").onclick=run(profile);
  $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.is_public=$("pub").checked;
-  prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());say("Perfil guardado.")});
- $("photo").onchange=run(async()=>{const file=$("photo").files[0];if(!file)return;say("Subiendo foto…");
-  const old=prof.avatar,path=`${me.id}/${Date.now()}.jpg`;
-  ok(await sb.storage.from("avatars").upload(path,await square(file),{contentType:"image/jpeg"}));
-  prof=ok(await sb.from("profiles").update({avatar:path}).eq("id",me.id).select().single());
-  if(old)await sb.storage.from("avatars").remove([old]);await profile();say("Foto guardada.")});
+  prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());await profile();say("Perfil guardado.")});
  $("out").onclick=run(async()=>{ok(await sb.auth.signOut())});
  $("kill").onclick=run(async()=>{if(prompt("Se borrará todo. Escribe ELIMINAR")!="ELIMINAR")return;if(prof.avatar)ok(await sb.storage.from("avatars").remove([prof.avatar]));ok(await sb.rpc("delete_me"));await sb.auth.signOut({scope:"local"})});
 }

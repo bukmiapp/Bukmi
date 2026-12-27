@@ -1,21 +1,55 @@
 // Librería virtual y batalla de libros. Usan solo los libros de la persona.
-const SPINES=["#176F76","#EAAE92","#202829","#B4436C","#5B3F8C","#2B3A55","#7A5230","#F2D6C8","#1F5C45","#A8512F"];
+// La librería se dibuja en un canvas: la misma escena se ve en pantalla y se comparte.
+const SPINES=["#4F55B0","#D9804E","#6B2F3C","#9C7C32","#BFAAE3","#E7C3BC","#2A2020","#B78E84","#A8BCDF","#D7BE93","#F6E7DA","#176F76"];
+const LIGHT=["#BFAAE3","#E7C3BC","#A8BCDF","#D7BE93","#F6E7DA","#D9804E"];
 const hash=t=>[...String(t)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
-export function spine(s){const h=hash(s.books.title),color=SPINES[h%SPINES.length],pages=Number(s.pages||s.books.pages)||280;
- return {color,ink:["#EAAE92","#F2D6C8"].includes(color)?"#202829":"#F7F5F0",w:Math.max(30,Math.min(54,Math.round(pages/10))),h:150+(h>>4)%45,title:s.books.title.replace(/\(.*?\)/g,"").split(":")[0].trim()}}
+const SW=1000,ROW=700,FONT="700 36px 'DM Sans',sans-serif";
+// El título va completo: si no cabe en una línea, el lomo se ensancha.
+function spine(x,s,prev){const title=s.books.title.replace(/\(.*?\)/g,"").trim(),h=hash(title);
+ let n=h%SPINES.length;if(n==prev)n=(n+1)%SPINES.length;
+ const height=540+(h>>>4)%80,room=height-130,lines=[""];x.font=FONT;
+ for(const word of title.split(/\s+/)){const t=(lines.at(-1)+" "+word).trim();if(x.measureText(t).width<=room||!lines.at(-1))lines[lines.length-1]=t;else lines.push(word)}
+ return {s,n,color:SPINES[n],ink:LIGHT.includes(SPINES[n])?"#2A2020":"#FBF3E6",h:height,w:Math.max(104,lines.length*44+44),lines,style:(h>>>9)%4,room}}
+function layout(x,list){const rows=[[]];let used=0,prev=-1;
+ for(const s of list){const p=spine(x,s,prev);prev=p.n;if(used+p.w>920&&rows.at(-1).length){rows.push([]);used=0}p.x=40+used;used+=p.w+6;rows.at(-1).push(p)}
+ while(rows.length<2)rows.push([]);return rows}
+const poly=(x,color,pts)=>{x.fillStyle=color;x.beginPath();pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.fill()};
+function book(x,p,base,out){const {x:l,w,h}=p,b=base-(out?46:0),t=b-h,d=24;
+ x.save();x.shadowColor="#2a20304d";x.shadowBlur=out?30:14;x.shadowOffsetX=10;x.shadowOffsetY=out?22:4;x.fillStyle=p.color;x.fillRect(l,t,w,h);x.restore();
+ poly(x,"#FBF1DF",[[l,t],[l+d,t-d],[l+w+d,t-d],[l+w,t]]);poly(x,p.color,[[l+w,t],[l+w+d,t-d],[l+w+d,b-d],[l+w,b]]);poly(x,"#0005",[[l+w,t],[l+w+d,t-d],[l+w+d,b-d],[l+w,b]]);
+ const g=x.createLinearGradient(l,0,l+w,0);[[0,"#0004"],[.18,"#fff3"],[.5,"#fff0"],[1,"#0004"]].forEach(([at,c])=>g.addColorStop(at,c));x.fillStyle=g;x.fillRect(l,t,w,h);
+ x.fillStyle=p.ink;x.globalAlpha=.7;for(const y of [t+22,b-32]){x.fillRect(l+10,y,w-20,5);if(p.style<2)x.fillRect(l+10,y+11,w-20,3)}
+ x.textAlign="center";x.textBaseline="middle";x.font="30px sans-serif";x.fillText(["✦","◆","❀","☾"][p.style],l+w/2,b-70);x.globalAlpha=1;
+ x.save();x.translate(l+w/2,t+h/2-12);x.rotate(Math.PI/2);x.font=FONT;p.lines.forEach((line,i)=>x.fillText(line,0,((p.lines.length-1)/2-i)*-44,p.room));x.restore()}
+function plant(x,cx,base){x.strokeStyle="#5d6b2e";x.lineWidth=7;
+ for(const [dx,dy,r] of [[-70,-230,34],[0,-290,40],[68,-240,34],[-36,-180,30],[44,-175,32],[-82,-145,24],[88,-160,24]]){x.beginPath();x.moveTo(cx,base-120);x.quadraticCurveTo(cx+dx/3,base+dy*.8,cx+dx,base+dy);x.stroke();x.fillStyle="#7C8A3C";x.beginPath();x.arc(cx+dx,base+dy,r,0,7);x.fill()}
+ poly(x,"#D9804E",[[cx-70,base-130],[cx+70,base-130],[cx+52,base],[cx-52,base]]);x.fillStyle="#C16B3C";x.fillRect(cx-78,base-145,156,30)}
+function cactus(x,cx,base){x.strokeStyle="#7C8A3C";x.lineCap="round";x.lineWidth=34;
+ for(const [dx,top] of [[-36,-190],[0,-250],[36,-205]]){x.beginPath();x.moveTo(cx+dx/2,base-80);x.lineTo(cx+dx,base+top);x.stroke()}x.lineCap="butt";
+ x.fillStyle="#E7C3BC";x.beginPath();x.roundRect?.(cx-72,base-110,144,110,[8,8,48,48]);x.fill();x.strokeStyle="#E7C3BC";x.lineWidth=14;x.beginPath();x.arc(cx-76,base-62,28,1.2,5.1);x.stroke()}
+function scene(c,list,sel){let x=c.getContext("2d");const rows=layout(x,list);c.width=SW;c.height=rows.length*ROW+30;x=c.getContext("2d");
+ x.fillStyle="#DDE1EC";x.fillRect(0,0,c.width,c.height);const boxes=[];
+ rows.forEach((row,i)=>{const base=(i+1)*ROW-40;
+  for(const p of row){book(x,p,base,p.s===sel);boxes.push({s:p.s,x:p.x,y:base-p.h-46,w:p.w,h:p.h+46})}
+  const free=row.length?row.at(-1).x+row.at(-1).w+30:40;
+  if(970-free>200)(i%2?cactus:plant)(x,Math.min(860,free+(970-free)/2),base);
+  poly(x,"#C07A5E",[[20,base-18],[990,base-18],[970,base],[0,base]].map(([a,b])=>[a,b+18]));x.fillStyle="#9E5B45";x.fillRect(0,base+18,970,28);poly(x,"#7E4433",[[970,base+18],[990,base],[990,base+28],[970,base+46]]);
+  const g=x.createLinearGradient(0,base+46,0,base+90);g.addColorStop(0,"#2a203033");g.addColorStop(1,"#2a203000");x.fillStyle=g;x.fillRect(10,base+46,970,44)});
+ return boxes}
 
 export function library(app){const {v,esc,cover,all,open,shareBtn}=app;let tab="leido",sel=null;
- const draw=()=>{const list=all.filter(s=>s.status==tab),rows=[[]];let used=0;
-  for(const s of list){const w=spine(s).w+4;if(used+w>300&&rows.at(-1).length){rows.push([]);used=0}rows.at(-1).push(s);used+=w}
-  while(rows.length<2)rows.push([]);
+ const draw=()=>{const list=all.filter(s=>s.status==tab);
   v.innerHTML=`<h1>Mi librería</h1><div class="seg">${[["leido","Leídos"],["quiero","Por leer"],["leyendo","Leyendo"]].map(([k,n])=>`<button data-t="${k}" class="${k==tab?"on":""}">${n}</button>`).join("")}</div>
-  <div class="room"><div class="decor"><div class="window"></div><span>🪴</span></div>
-  ${rows.map((r,i)=>`<div class="rack">${r.map(s=>{const p=spine(s);return `<button class="spine${sel===s?" out":""}" data-i="${all.indexOf(s)}" style="background:${p.color};color:${p.ink};width:${p.w}px;height:${p.h}px" aria-label="${esc(p.title)}"><span>${esc(p.title)}</span></button>`}).join("")}${i==rows.length-1?'<em>🕯️</em>':""}</div>`).join("")}</div>
-  <div id="pick">${sel?`<button class="card book" id="see">${cover(sel.books)}<div><b>${esc(sel.books.title)}</b><br>${esc(sel.books.author)}<br><small>${sel.rating?"★ "+esc(String(sel.rating).replace(".",",")):""} · Toca para abrir</small></div></button>`:`<p class="center">${list.length?"Toca un lomo para sacar el libro.":"Esta repisa está vacía todavía."}</p>`}</div>
-  ${list.length?'<button id="shareLib" class="go" disabled>Preparando imagen…</button>':""}`;
+  <canvas id="room" class="room" role="img" aria-label="${esc(list.map(s=>s.books.title).join(", ")||"Repisa vacía")}"></canvas>
+  <div id="pick"></div>${list.length?'<button id="shareLib" class="go" disabled>Preparando imagen…</button>':""}`;
+  const c=v.querySelector("#room"),pick=v.querySelector("#pick");let boxes=[];
+  const paint=()=>{boxes=scene(c,list,sel);
+   pick.innerHTML=sel?`<button class="card book" id="see">${cover(sel.books)}<div><b>${esc(sel.books.title)}</b><br>${esc(sel.books.author)}<br><small>${sel.rating?"★ "+esc(String(sel.rating).replace(".",",")):""} · Toca para abrir</small></div></button>`:`<p class="center">${list.length?"Toca un libro para sacarlo de la repisa.":"Esta repisa está vacía todavía."}</p>`;
+   const see=pick.querySelector("#see");if(see)see.onclick=()=>open(sel)};
+  c.onclick=e=>{const r=c.getBoundingClientRect(),a=(e.clientX-r.left)*c.width/r.width,b=(e.clientY-r.top)*c.height/r.height;
+   const hit=boxes.find(q=>a>=q.x&&a<=q.x+q.w&&b>=q.y&&b<=q.y+q.h);if(hit){sel=hit.s;paint()}};
+  paint();document.fonts?.load(FONT).then(paint,()=>{});
   v.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;sel=null;draw()});
-  v.querySelectorAll(".spine").forEach(b=>b.onclick=()=>{sel=all[b.dataset.i];draw()});
-  const see=v.querySelector("#see");if(see)see.onclick=()=>open(sel);
   const btn=v.querySelector("#shareLib");if(btn)shareBtn(btn,shelfCard(list,tab,app),"Mi librería en Bukmi 📚");
  };draw()}
 
@@ -25,17 +59,11 @@ const toFile=(c,name)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(new File([b],name,{
 function footer(x,logo){if(!logo)return;const h=200,w=h*logo.width/logo.height;x.drawImage(logo,540-w/2,1690,w,h)}
 
 async function shelfCard(list,tab,{loadImg}){const logo=await loadImg("logo.png");await document.fonts?.ready;
- const [c,x]=canvas("#F7F5F0");
- x.fillStyle="#E4F0F1";x.fillRect(0,0,W,1660);
- x.fillStyle="#176F76";x.font="88px 'DM Serif Display',serif";x.fillText(tab=="leido"?"Mi librería":tab=="quiero"?"Mis próximas lecturas":"Ahora leyendo",540,170,960);
- let px=80,row=0;const base=r=>600+r*440;
- for(const s of list){const p=spine(s),w=p.w*2.4,h=p.h*2.2;if(px+w>1000){px=80;row++}if(row>2)break;
-  const top=base(row)-h;x.fillStyle=p.color;x.fillRect(px,top,w,h);x.fillStyle="#ffffff55";x.fillRect(px+8,top+18,w-16,6);x.fillRect(px+8,base(row)-26,w-16,6);
-  x.save();x.translate(px+w/2,top+h/2);x.rotate(Math.PI/2);x.fillStyle=p.ink;x.font="600 34px 'DM Sans',sans-serif";x.textBaseline="middle";
-  let t=p.title;while(x.measureText(t).width>h-70&&t.length>3)t=t.slice(0,-2);x.fillText(t==p.title?t:t+"…",0,0);x.restore();px+=w+8}
- for(let r=0;r<3;r++){x.fillStyle="#EAAE92";x.fillRect(50,base(r),980,30)}
- x.font="130px sans-serif";if(px<860&&row<=2)x.fillText("🪴",Math.max(px+90,860),base(Math.min(row,2))-10);
- x.fillStyle="#202829";x.font="46px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"libro":"libros"}`,540,1610);
+ const room=document.createElement("canvas");scene(room,list,null);
+ const [c,x]=canvas("#DDE1EC");
+ x.fillStyle="#2A2040";x.font="88px 'DM Serif Display',serif";x.fillText(tab=="leido"?"Mi librería":tab=="quiero"?"Mis próximas lecturas":"Ahora leyendo",540,160,960);
+ x.font="42px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"libro":"libros"}`,540,230);
+ const k=Math.min(W/room.width,1390/room.height),w=room.width*k,h=room.height*k;x.drawImage(room,(W-w)/2,270+(1390-h)/2,w,h);
  footer(x,logo);return toFile(c,"bukmi-mi-libreria.png")}
 
 export function battle(app){const {v,esc,cover,all,shareBtn}=app;
