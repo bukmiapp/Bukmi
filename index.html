@@ -144,6 +144,12 @@ button.link{width:auto;margin:0;padding:8px;border:0;background:none;color:var(-
 .swatches{display:flex;justify-content:center;gap:4px;margin:0 0 4px}.swatches button{width:36px;height:36px;margin:0;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center}
 .swatches i{width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #8886}.swatches button[aria-pressed=true] i{outline:2px solid var(--acc);outline-offset:2px}
 .unlock b{display:block;font-size:17px}.unlock p{margin:6px 0;font-size:14px;opacity:.75}.unlock .go{margin-top:10px;border-radius:99px}
+.wall{position:fixed;inset:0;z-index:8;display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:52px;place-items:center;align-content:start;overflow:hidden;background:var(--bg);padding:env(safe-area-inset-top) 6px 0}
+.wall svg{width:26px;height:26px;fill:none;stroke:var(--c);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;animation:wave 1.6s ease-in-out var(--d) infinite}
+.wall b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:250px;text-align:center;background:var(--card);border-radius:28px;padding:18px 22px;box-shadow:0 10px 30px #0003}
+.wall .pc{display:block;font:400 56px/1.1 'DM Serif Display',serif;color:var(--acc);font-variant-numeric:tabular-nums}.wall .bar{display:block;height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin:8px 0}.wall .bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#EAAE92,#85CED1,#176F76)}.wall small{display:block;font-size:14px;font-weight:400}
+@keyframes wave{0%,100%{opacity:.25;transform:translateY(0) scale(.85)}50%{opacity:1;transform:translateY(-5px) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.wall svg{animation:none;opacity:.6}}
 </style></head><body>
 <div id="scroll"><button id="goback" aria-label="Volver atrás" hidden>← Volver</button>
 <main><p id="msg" role="status"></p><div id="v">Cargando…</div></main></div><nav id="nav" hidden></nav>
