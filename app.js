@@ -101,6 +101,24 @@ async function add(b){
  if(!s)s=ok(await sb.from("shelves").insert({book_id:book.id}).select("*, books(*)").single());
  await detail(s);
 }
+const loadImg=(src,cors)=>new Promise(ok=>{const i=new Image();if(cors)i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=()=>ok(null);setTimeout(()=>ok(null),4000);i.src=src});
+async function shareCard(b,rating){
+ const src=coverSrc(b);
+ const [pic,logo]=await Promise.all([src?loadImg(src+(src.includes("?")?"&":"?")+"cb=1",true):null,loadImg("logo.png"),document.fonts?.ready]);
+ const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");
+ x.fillStyle="#E4F0F1";x.fillRect(0,0,1080,1920);x.textAlign="center";x.fillStyle="#176F76";x.font="72px 'DM Serif Display',serif";x.fillText("Te recomiendo leer",540,190);
+ x.fillStyle="#176F76";x.fillRect(260,280,560,840);
+ if(pic){const k=Math.max(560/pic.width,840/pic.height),w=560/k,h=840/k;x.drawImage(pic,(pic.width-w)/2,(pic.height-h)/2,w,h,260,280,560,840)}
+ else{x.fillStyle="#F7F5F0";x.font="150px serif";x.fillText("📖",540,750)}
+ const lines=(text,y,size,max)=>{const out=[""];for(const word of String(text).split(/\s+/)){const t=(out.at(-1)+" "+word).trim();if(x.measureText(t).width<=940||!out.at(-1))out[out.length-1]=t;else out.push(word)}
+  if(out.length>max){out.length=max;out[max-1]+="…"}out.forEach((t,i)=>x.fillText(t,540,y+i*size,940));return y+out.length*size};
+ x.fillStyle="#202829";x.font="66px 'DM Serif Display',serif";let y=lines(b.title,1230,78,3);
+ x.font="42px 'DM Sans',sans-serif";y=lines(b.author,y+5,52,1);
+ if(rating){x.fillStyle="#176F76";x.font="700 48px 'DM Sans',sans-serif";x.fillText("Mi nota: ★ "+String(rating).replace(".",",")+" de 5",540,y+40)}
+ if(logo){const h=260,w=h*logo.width/logo.height;x.drawImage(logo,540-w/2,1620,w,h)}
+ const blob=await new Promise(ok=>c.toBlob(ok,"image/png"));
+ return new File([blob],"bukmi-recomendacion.png",{type:"image/png"});
+}
 async function detail(s){nav("library");const b=s.books;
  const st=ok(await sb.rpc("book_stats",{b:b.id}))[0];
  const gen=(await ratings([b]))[b.work_key];
@@ -110,6 +128,7 @@ async function detail(s){nav("library");const b=s.books;
  const note0=Number(s.rating)||0;
  v.innerHTML=`<div class="hero">${cover(b)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p><p class="gen">${gen?general(gen):"Todavía sin calificaciones. ¡Pon la primera!"}</p></div>
  <div class="tiles">${[[ST.leyendo,st.reading,"leyendo"],[ST.leido,st.finished,"lo leyeron"],[ST.quiero,st.wanted,"lo quieren"]].map(([d,n,t])=>`<div>${svg(d)}<b>${Number(n)}</b><small>${t}</small></div>`).join("")}</div>
+ <section class="card"><h3>💌 Recomendar este libro</h3><div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div></section>
  <form id="f">
  <h3>¿En qué vas?</h3><div class="states">${Object.entries(EST).map(([k,n])=>`<label><input type="radio" name="s" value="${k}" ${k==s.status?"checked":""}><span>${svg(ST[k])}${n}</span></label>`).join("")}</div>
  <section class="card" id="sec-pg"><h3>Tu avance</h3><progress id="bar" max="100" value="0"></progress><p id="pct" class="center"></p><div class="row">${field("pg","Página actual","number",s.page||"",'min=0 inputmode="numeric"')}${field("tp","Páginas totales","number",s.pages||b.pages||"",'min=1 max=20000 inputmode="numeric"')}</div></section>
@@ -124,6 +143,13 @@ async function detail(s){nav("library");const b=s.books;
   const t=+$("tp").value,q=t?Math.min(100,Math.round(100*(+$("pg").value||0)/t)):0;$("bar").value=q;$("pct").textContent=t?q+"% leído":"Escribe las páginas totales para ver tu avance";
   let n=+$("ra").value;if(n>0&&n<.5)$("ra").value=n=.5;$("fill").style.width=n*20+"%";$("num").textContent=n?n.toFixed(1).replace(".",",")+" de 5":"Desliza para poner tu nota"};
  $("f").oninput=$("f").onchange=paint;paint();
+ const msg=`Te recomiendo leer «${b.title}»${b.author?" de "+b.author:""} 📚${note0?` Yo le puse ★ ${String(note0).replace(".",",")} de 5.`:""} (desde Bukmi)`;
+ $("wsp").href="https://wa.me/?text="+encodeURIComponent(msg);
+ const btn=$("share");
+ shareCard(b,note0).catch(()=>shareCard({...b,cover_id:null,cover_url:null},note0)).then(file=>{btn.disabled=false;btn.textContent="Compartir imagen";
+  btn.onclick=async()=>{if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],text:msg})}catch(e){if(e.name!="AbortError")say("No se pudo compartir.")}}
+   else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}}})
+ .catch(()=>{btn.textContent="Imagen no disponible"});
  $("f").onsubmit=run(async()=>{const rating=+$("ra").value||null;
   const status=v.querySelector("[name=s]:checked").value,finishedNow=status=="leido"&&s.status!="leido";
   ok(await sb.from("shelves").update({status,page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating,favorite:$("fa").checked,review:$("rv").value}).eq("user_id",me.id).eq("book_id",b.id));
