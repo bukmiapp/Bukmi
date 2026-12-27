@@ -171,14 +171,27 @@ async function findBooks(q){
  const hit=b=>norm(b.title).includes(norm(q))?0:1;
  return [...seen.values()].sort((a,b)=>hit(a)-hit(b)).slice(0,25);
 }
-function search(){nav("search");last=search;
- v.innerHTML=`<h1>Buscar libros</h1><form id="f">${field("q","Título, autor o ISBN","search","","required")}<button class="go">Buscar</button></form><div id="r"></div>
- <h2>¿No aparece?</h2><form id="m">${field("t","Título","text","","required maxlength=300")}${field("au","Autor")}<button>Agregar a mano</button></form><p><small>Catálogos: Google Books, Apple Books y Open Library.</small></p>`;
+function search(again=""){nav("search");last=search;
+ v.innerHTML=`<header class="find"><h1>¿Qué vas a leer? ✨</h1><form id="f" role="search"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.search}</svg><input id="q" type="search" placeholder="Título, autora o ISBN" aria-label="Título, autor o ISBN" enterkeyhint="search" required><button aria-label="Buscar">→</button></form></header>
+ <div id="hints"></div><div id="r" class="grid" aria-live="polite"></div>
+ <details class="card" id="manual"><summary>✍️ ¿No aparece? Agrégalo a mano</summary><form id="m">${field("t","Título","text","","required maxlength=300")}${field("au","Autor")}<button class="go">Agregar</button></form></details>
+ <p class="center"><small>Catálogos: Google Books, Apple Books y Open Library.</small></p>`;
  $("m").onsubmit=run(()=>add({work_key:"manual:"+crypto.randomUUID(),title:$("t").value.trim(),author:$("au").value.trim()}));
- $("f").onsubmit=run(async()=>{$("r").textContent="Buscando…";
-  const found=await findBooks($("q").value.trim()),gen=await ratings(found);
-  $("r").innerHTML=found.map((b,i)=>`<button class="card book" data-i="${i}">${cover(b)}<div><b>${esc(b.title)}</b><br>${esc(b.author)}<br>${gen[b.work_key]?`<small>${general(gen[b.work_key])}</small><br>`:""}<small>Agregar</small></div></button>`).join("")||"<p>Sin resultados.</p>";
-  $("r").querySelectorAll("[data-i]").forEach(e=>e.onclick=run(()=>add(found[e.dataset.i])))});
+ const go=run(async()=>{const q=$("q").value.trim(),box=$("r");if(!q)return;$("q").blur();$("hints").hidden=true;
+  box.innerHTML='<div class="skel"></div>'.repeat(4);let found,gen;
+  try{found=await findBooks(q);gen=await ratings(found)}catch(e){box.innerHTML="";throw e}
+  if(!box.isConnected||q!=$("q").value.trim())return;
+  last=()=>search(q);
+  box.innerHTML=found.map((b,i)=>`<button class="hit" data-i="${i}">${coverSrc(b)?cover(b):`<div class="nocover">${esc(b.title)}</div>`}<b>${esc(b.title)}</b><small>${esc(b.author)}</small>${gen[b.work_key]?`<small>${general(gen[b.work_key])}</small>`:""}<span>+ Agregar</span></button>`).join("")||`<div class="none">${mascot("No encontré ese libro. Puedes agregarlo a mano.","duerme")}</div>`;
+  if(!found.length){$("manual").open=true;$("t").value=q}
+  box.querySelectorAll("[data-i]").forEach(e=>e.onclick=run(()=>add(found[e.dataset.i])))});
+ $("f").onsubmit=go;
+ $("q").oninput=()=>{if(!$("q").value){$("r").innerHTML="";$("hints").hidden=false}};
+ if(again){$("q").value=again;go()}
+ // accesos rápidos a las autoras que ya están en la biblioteca
+ else mine().then(all=>{const box=$("hints"),names=[...new Set(all.map(s=>s.books.author).filter(Boolean))].slice(0,8);if(!box||!names.length)return;
+  box.innerHTML=`<p>Más de quienes ya lees</p><div class="chiprow">${names.map(n=>`<button type="button">${esc(n)}</button>`).join("")}</div>`;
+  box.querySelectorAll("button").forEach(c=>c.onclick=()=>{$("q").value=c.textContent;go()})}).catch(()=>{});
 }
 async function add(b){
  let book=ok(await sb.from("books").select("*").eq("work_key",b.work_key).maybeSingle());
