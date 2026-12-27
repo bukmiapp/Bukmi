@@ -1,11 +1,12 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import {SUPABASE_URL,SUPABASE_KEY,GOOGLE} from "./config.js";
-import {summary,yearCard,typeCard,lookupGenre,FORMATS} from "./resumen.js";
+import {summary,yearCard,typeCard,typeVideo,lookupGenre,FORMATS} from "./resumen.js";
 import * as juegos from "./juegos.js";
 import * as social from "./social.js";
 const $=i=>document.getElementById(i), v=$("v");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const say=t=>{$("msg").textContent=t;if(t)scrollTo(0,0)};
+const toTop=globalThis.toTop=()=>$("scroll")?.scrollTo(0,0);
+const say=t=>{$("msg").textContent=t;if(t)toTop()};
 const EST={quiero:"Quiero leer",leyendo:"Estoy leyendo",leido:"Leído",abandonado:"Abandonado"};
 const GENRES=["Novela","Romance","Thriller","Policial","Fantasía","Ciencia ficción","Terror","Histórica","Juvenil","Clásicos","Poesía","Biografía","No ficción","Autoayuda","Desarrollo profesional","Cómic y manga"];
 const field=(id,label,type="text",val="",extra="")=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
@@ -32,7 +33,7 @@ const face=async size=>{if(!prof.avatar)return"";
 async function cropper(file,save,cancel){const img=new Image(),url=URL.createObjectURL(file);img.src=url;await img.decode();URL.revokeObjectURL(url);
  v.innerHTML=`<h2 class="center">Ajusta tu foto</h2><canvas id="crop" width="400" height="400" aria-label="Vista previa de tu foto"></canvas>
  <p class="center">Arrastra para mover</p><label>Acercar<input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></label><button class="go" id="use">Usar esta foto</button><button id="nope">Cancelar</button>`;
- scrollTo(0,0);
+ toTop();
  const c=$("crop"),x=c.getContext("2d"),base=400/Math.min(img.width,img.height);let z=1,dx=0,dy=0;const pts=new Map();
  const paint=()=>{const k=base*z,w=img.width*k,h=img.height*k,mx=(w-400)/2,my=(h-400)/2;dx=Math.max(-mx,Math.min(mx,dx));dy=Math.max(-my,Math.min(my,dy));
   x.clearRect(0,0,400,400);x.drawImage(img,200-w/2+dx,200-h/2+dy,w,h)};
@@ -82,7 +83,7 @@ function newPassword(){
 const tabs={home:"Inicio",search:"Buscar",library:"Biblioteca",profile:"Perfil"};
 const ICON={home:'<path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/>',
  library:'<path d="M4 4h4v16H4zM8 6h4v14H8zM13.5 6.5l3.8-1 3.7 14-3.8 1zM3 20h18"/>',profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'};
-function nav(k){$("goback").hidden=true;$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).map(([i,n])=>`<button data-k="${i}" class="${i==k?"on":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]}</svg>${n}</button>`).join("");
+function nav(k){toTop();$("goback").hidden=true;$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).map(([i,n])=>`<button data-k="${i}" class="${i==k?"on":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]}</svg>${n}</button>`).join("");
  $("nav").querySelectorAll("button").forEach(b=>b.onclick=run(()=>({home,search,library,profile})[b.dataset.k]()))}
 const ratings=async books=>{if(!books.length)return{};const {data}=await sb.rpc("book_ratings",{keys:books.map(b=>b.work_key)});
  return Object.fromEntries((data||[]).map(r=>[r.work_key,r]))};
@@ -131,7 +132,7 @@ async function wishlist(){nav("library");back();const want=(await mine()).filter
  v.innerHTML=`<h1>🎁 Mi lista de deseos</h1><p>Elige los libros que te gustaría recibir.</p>${field("wt","Título","text","Mi lista de deseos","maxlength=40")}
  ${want.map((b,i)=>`<label class="card wish">${cover(b)}<div><b>${esc(b.title)}</b><br><small>${esc(b.author)}</small></div><input type="checkbox" data-w="${i}" checked></label>`).join("")}
  <div class="row"><a class="btn wsp" id="wsp" target="_blank" rel="noopener">WhatsApp</a><button type="button" id="share" disabled>Preparando imagen…</button></div>`;
- scrollTo(0,0);let version=0,timer;
+ toTop();let version=0,timer;
  const update=()=>{const n=++version,books=want.filter((b,i)=>v.querySelector(`[data-w="${i}"]`).checked),title=$("wt").value.trim()||"Mi lista de deseos";
   const msg=`🎁 ${title}\nEstos libros me encantaría tener:\n\n${books.map(b=>"📖 "+b.title+(b.author?" — "+b.author:"")).join("\n")}\n\nHecha en Bukmi 💛`;
   const link=$("wsp"),btn=$("share");btn.disabled=true;btn.onclick=null;btn.textContent=books.length?"Preparando imagen…":"Elige un libro";
@@ -167,7 +168,7 @@ async function forYou(){nav("home");back();const all=await mine(),score=new Map(
   const points=s.favorite?3:r>=4?2:(r&&r<3)||s.status=="abandonado"?-2:1;score.set(name,(score.get(name)||0)+points)}
  const authors=[...score].filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,4).map(a=>a[0]);
  v.innerHTML=`<h1>✨ Para ti</h1>${authors.length?'<p>Otros libros de quienes más te han gustado, los más nuevos primero.</p><div id="rec"><p>Buscando…</p></div>':mascot("Marca algunos libros como leídos y aquí aparecen sugerencias.","duerme")}`;
- if(!authors.length)return;scrollTo(0,0);const box=$("rec"),owned=new Set(all.map(s=>bare(s.books.title)));
+ if(!authors.length)return;toTop();const box=$("rec"),owned=new Set(all.map(s=>bare(s.books.title)));
  const got=await Promise.allSettled(authors.map(byAuthor));if(!box.isConnected)return;
  const found=[],html=authors.map((name,i)=>{const seen=new Set();
   const list=(got[i].value||[]).filter(b=>{const k=bare(b.title),a=norm(b.author),n=norm(name);if(!k||!a||!(a.includes(n)||n.includes(a))||owned.has(k)||seen.has(k))return false;seen.add(k);return true})
@@ -233,7 +234,7 @@ async function shareCard(b,rating){
  const blob=await new Promise(ok=>c.toBlob(ok,"image/png"));
  return new File([blob],"bukmi-recomendacion.png",{type:"image/png"});
 }
-function shareBtn(btn,filePromise,msg){filePromise.then(file=>{btn.disabled=false;btn.textContent="Compartir imagen";
+function shareBtn(btn,filePromise,msg,label="Compartir imagen"){filePromise.then(file=>{btn.disabled=false;btn.textContent=label;
   btn.onclick=async()=>{if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name!="AbortError")say("No se pudo compartir.")}}
    else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}}})
  .catch(()=>{btn.textContent="Imagen no disponible"})}
@@ -255,9 +256,9 @@ async function wrapped(year){nav("home");back();const all=await mine(),now=new D
  <section class="type" style="background:${d.type.color}"><small>En ${year} fuiste…</small><div class="emoji">${d.type.emoji}</div><h2>${d.type.name}</h2><p>${d.type.text}</p>
  ${[["Tu superpoder",d.type.power],["Tu debilidad",d.type.weak],["Tu frase","«"+d.type.phrase+"»"]].map(([a,b])=>`<div><small>${a}</small><br>${b}</div>`).join("")}
  ${d.mix.map(([g,n])=>`<p class="mix">${esc(g)} ${n}%<progress max="100" value="${n}"></progress></p>`).join("")}</section>
+ ${d.type?'<section class="panel center"><h3>Comparte tu personalidad ✨</h3><canvas id="anim" class="preview" role="img" aria-label="Tarjeta animada con tu personalidad lectora"></canvas><button id="sv" class="go" disabled>Grabando video…</button><button id="s2" class="link" disabled>Preparando imagen…</button></section>':""}
  ${d.top?`<section class="card book">${cover(d.top.books)}<div><small>Tu libro del año</small><br><b>${esc(d.top.books.title)}</b><br>${esc(d.top.books.author)}</div></section>`:""}
- <h2>Para compartir</h2><img id="p1" class="preview" alt="Tarjeta con tu resumen" hidden><button id="s1" class="go" disabled>Preparando imagen…</button>
- ${d.type?'<img id="p2" class="preview" alt="Tarjeta con tu personalidad lectora" hidden><button id="s2" class="go" disabled>Preparando imagen…</button>':""}`}`;
+ <h2>Comparte tu resumen</h2><img id="p1" class="preview" alt="Tarjeta con tu resumen" hidden><button id="s1" class="go" disabled>Preparando imagen…</button>`}`;
  v.querySelectorAll("[data-fm]").forEach(b=>b.onclick=run(async()=>{const ids=d.read.filter(s=>!s.format).map(s=>s.book_id);b.disabled=true;
   ok(await sb.from("shelves").update({format:b.dataset.fm}).eq("user_id",me.id).in("book_id",ids));await wrapped(year)}));
  if($("yr"))$("yr").onchange=run(()=>wrapped($("yr").value));
@@ -269,8 +270,13 @@ async function wrapped(year){nav("home");back();const all=await mine(),now=new D
   const imgs=await Promise.all(list.map(async s=>({title:s.books.title,img:withCovers?await coverImg(s.books):null})));
   return [await yearCard(d,year,imgs,logo),d.type?await typeCard(d,year,withCovers&&d.top?await coverImg(d.top.books):null,logo):null]};
  const files=make(true).catch(()=>make(false));
- [["1",0],["2",1]].forEach(([n,i])=>{const btn=$("s"+n);if(!btn)return;const file=files.then(f=>f[i]);shareBtn(btn,file,msg);
-  file.then(f=>{const img=$("p"+n);if(img){img.src=URL.createObjectURL(f);img.hidden=false}}).catch(()=>{})});
+ shareBtn($("s1"),files.then(f=>f[0]),msg);
+ files.then(f=>{const img=$("p1");if(img){img.src=URL.createObjectURL(f[0]);img.hidden=false}}).catch(()=>{});
+ if(!d.type)return;
+ shareBtn($("s2"),files.then(f=>f[1]),msg,"Compartir como foto");
+ const view=$("anim"),sv=$("sv");
+ loadImg("logo.png").then(async logo=>{await document.fonts?.ready;const video=await typeVideo(view,d,year,logo);
+  if(video)shareBtn(sv,Promise.resolve(video),msg,"Compartir video ✨");else sv.hidden=true});
 }
 async function game(name){nav("library");back();const all=await mine();
  juegos[name]({v,esc,cover,all,shareBtn,loadImg,coverImg,open:s=>run(()=>detail(s))()})}
@@ -354,7 +360,7 @@ function editProfile(){
  <button id="back">Cancelar</button><button id="out">Cerrar sesión</button><button id="kill" class="quiet">Eliminar mi cuenta</button>`;
  const club=()=>{$("clubbox").hidden=!$("inclub").checked};$("inclub").onchange=club;club();
  v.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{$("goal").value=Math.max(1,Math.min(1000,(+$("goal").value||12)+Number(b.dataset.step)))});
- scrollTo(0,0);$("back").onclick=run(profile);
+ toTop();$("back").onclick=run(profile);
  $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.is_public=$("pub").checked;p.in_club=$("inclub").checked;p.club=p.in_club?$("club").value.trim():"";
   p.username=$("username").value.trim().toLowerCase();if(p.username!=prof.username&&!ok(await sb.rpc("username_free",{u:p.username})))return say("Ese nombre de usuario ya existe.");
   prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());await profile();say("Perfil guardado.")});
@@ -364,7 +370,7 @@ function editProfile(){
 let recovering=false;
 let last=home,prev=null;
 const back=to=>{prev=to||null;$("goback").hidden=false};
-$("goback").onclick=run(()=>{scrollTo(0,0);return (prev||last)()});
+$("goback").onclick=run(()=>{toTop();return (prev||last)()});
 async function community(tab){nav("profile");await social.community({sb,v,$,me,prof:()=>prof,esc,cover,coverSrc,ok,run,say,mascot,add,back,
  save:async p=>{prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single())}},tab)}
 sb.auth.onAuthStateChange((event,session)=>setTimeout(run(async()=>{

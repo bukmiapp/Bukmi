@@ -78,7 +78,7 @@ export function battle(app){const {v,esc,cover,all,shareBtn}=app;
   v.querySelectorAll("[data-w]").forEach(btn=>btn.onclick=()=>{next.push([a,b][btn.dataset.w]);pool.splice(0,2);done++;duel()})};
  const champion=s=>{v.innerHTML=`<h1 class="center">👑 Tu campeón</h1><div class="hero">${cover(s.books)}<h2>${esc(s.books.title)}</h2><p>${esc(s.books.author)}</p></div>
   <button id="shareWin" class="go" disabled>Preparando imagen…</button><button id="again">Jugar otra vez</button>`;
-  v.querySelector("#again").onclick=start;scrollTo(0,0);
+  v.querySelector("#again").onclick=start;globalThis.toTop?.();
   shareBtn(v.querySelector("#shareWin"),winnerCard(s,read.length,app),`Mi libro campeón: «${s.books.title}» 👑`)};
  start()}
 

@@ -64,13 +64,13 @@ export async function person(app,id,tab="all"){const {v,$,esc,run,ok,sb,me}=app;
  ${reviews.length?`<h2>Sus reseñas</h2>${reviews.map(s=>`<section class="card"><b>${esc(s.books.title)}</b><p>${esc(s.review)}</p></section>`).join("")}`:""}
  ${list.length?'<p class="center"><small>Toca un libro para verlo y guardarlo.</small></p>':app.mascot("Todavía no tiene libros en su estante.","duerme")}
  ${id==me.id?"":'<div class="row"><button class="quiet" id="report">Denunciar</button><button class="quiet" id="block">Bloquear</button></div>'}`;
- scrollTo(0,0);
+ globalThis.toTop?.();
  v.querySelectorAll("[data-b]").forEach(b=>b.onclick=run(()=>app.add(list[b.dataset.b])));
  if($("follow"))$("follow").onclick=run(async()=>{$("follow").disabled=true;await toggle(app,id,following);await person(app,id,tab)});
  if($("report"))$("report").onclick=run(async()=>{const reason=prompt("¿Qué pasó? Cuéntalo en pocas palabras.")?.trim();if(!reason)return;
   if(reason.length<3)return app.say("Escribe un poco más para poder revisarlo.");
   const {error}=await sb.from("reports").insert({reported:id,reason:reason.slice(0,500)});if(error&&error.code!="23505")throw error;
-  app.say(error?"Ya habías denunciado este perfil.":"Denuncia enviada. La revisaremos.");scrollTo(0,0)});
+  app.say(error?"Ya habías denunciado este perfil.":"Denuncia enviada. La revisaremos.");globalThis.toTop?.()});
  if($("block"))$("block").onclick=run(async()=>{if(!confirm(`¿Bloquear a @${p.username}? No podrán verse ni seguirse.`))return;
   ok(await sb.from("blocks").insert({blocked:id}));await community(app,tab);app.say("Perfil bloqueado.")});
 }

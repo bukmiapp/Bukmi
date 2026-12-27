@@ -87,16 +87,42 @@ export async function yearCard(data,year,covers,logo){
  if(data.type){x.fillStyle="#F7F5F0";x.font=sans(40);x.fillText("Mi personalidad lectora",540,1545);x.font=serif(64);x.fillText(`${data.type.emoji} ${data.type.name}`,540,1625,1000)}
  footer(x,logo);return toFile(c,`bukmi-mi-${year}.png`);
 }
-export async function typeCard(data,year,topImg,logo){
- const t=data.type,[c,x]=canvas(t.color);
- x.fillStyle="#ffffff18";for(const [px,py,r] of [[80,230,210],[1030,560,170],[60,1250,150]]){x.beginPath();x.arc(px,py,r,0,7);x.fill()}
+// Tarjeta de personalidad en el segundo "s" de la animación (sin "s": quieta, con todo a la vista).
+function paintType(x,data,year,logo,s=99){
+ const t=data.type, ease=(from,len=.6)=>{const p=Math.max(0,Math.min(1,(s-from)/len));return 1-(1-p)**3};
+ const show=(from,draw)=>{const p=ease(from);if(!p)return;x.save();x.globalAlpha=p;x.translate(0,(1-p)*60);draw();x.restore()};
+ const still=s>=99, m=still?0:s;
+ x.textAlign="center";x.fillStyle=t.color;x.fillRect(0,0,W,H);
+ x.fillStyle="#ffffff18";[[80,230,210],[1030,560,170],[60,1250,150],[960,1500,90]].forEach(([px,py,r],i)=>{x.beginPath();x.arc(px+Math.sin(m*1.1+i*2)*40,py+Math.cos(m*.9+i)*55,r,0,7);x.fill()});
+ x.font=sans(34);for(let i=0;i<9;i++){x.save();x.globalAlpha=still?.5:.25+.6*Math.abs(Math.sin(m*2+i*1.7));x.fillStyle="#F7F5F0";x.fillText("✦",90+(i*397)%920,120+(i*523)%1480);x.restore()}
  x.fillStyle="#F7F5F0";x.font=sans(44);x.fillText(`En ${year} fui…`,540,140);
- x.font=sans(230);x.fillText(t.emoji,540,420);
- x.font=serif(108);let y=wrap(x,t.name,540,560,2,112);
- x.font=sans(44);y=wrap(x,t.text,540,y,3,58,880);
- y+=20;for(const [label,value] of [["MI SUPERPODER",t.power],["MI DEBILIDAD",t.weak],["MI FRASE","«"+t.phrase+"»"]]){
-  x.fillStyle="#F7F5F0";x.beginPath();x.roundRect?.(80,y,920,190,36);x.fill();
-  x.fillStyle=t.color;x.font=sans(32,"700");x.fillText(label,540,y+55);x.fillStyle="#202829";x.font=sans(40);wrap(x,value,540,y+112,2,48,850);y+=215}
- if(data.mix.length){x.fillStyle="#F7F5F0";x.font=sans(40,"700");wrap(x,data.mix.map(m=>`${m[1]}% ${m[0]}`).join("  ·  "),540,y+55,2,52)}
- footer(x,logo);return toFile(c,"bukmi-personalidad.png");
+ x.save();const pop=still?1:.6+.4*ease(0,.8);x.translate(540,340+Math.sin(m*2.4)*16);x.rotate(still?0:Math.sin(m*1.8)*.09);x.scale(pop,pop);x.fillStyle="#F7F5F0";x.font=sans(230);x.fillText(t.emoji,0,80);x.restore();
+ let y;x.font=serif(108);show(.5,()=>{x.fillStyle="#F7F5F0";y=wrap(x,t.name,540,560,2,112)});
+ y??=560+112;x.font=sans(44);const textY=y;y+=x.measureText(t.text).width>1760?174:x.measureText(t.text).width>880?116:58;
+ show(1.1,()=>{x.fillStyle="#F7F5F0";x.font=sans(44);wrap(x,t.text,540,textY,3,58,880)});
+ y+=20;[["MI SUPERPODER",t.power],["MI DEBILIDAD",t.weak],["MI FRASE","«"+t.phrase+"»"]].forEach(([label,value],i)=>{const top=y;y+=215;
+  show(1.7+i*.6,()=>{x.fillStyle="#F7F5F0";x.beginPath();x.roundRect?.(80,top,920,190,36);x.fill();
+  x.fillStyle=t.color;x.font=sans(32,"700");x.fillText(label,540,top+55);x.fillStyle="#202829";x.font=sans(40);wrap(x,value,540,top+112,2,48,850)})});
+ if(data.mix.length)show(3.6,()=>{x.fillStyle="#F7F5F0";x.font=sans(40,"700");wrap(x,data.mix.map(m=>`${m[1]}% ${m[0]}`).join("  ·  "),540,y+55,2,52)});
+ footer(x,logo);
+}
+export async function typeCard(data,year,topImg,logo){
+ const [c,x]=canvas(data.type.color);paintType(x,data,year,logo);return toFile(c,"bukmi-personalidad.png");
+}
+// Anima la tarjeta en pantalla y graba los primeros 6 segundos. Devuelve el video, o null si el teléfono no puede grabar.
+export function typeVideo(view,data,year,logo){
+ view.width=720;view.height=1280;const x=view.getContext("2d");x.scale(2/3,2/3);
+ const mime=["video/mp4;codecs=avc1","video/mp4"].find(m=>globalThis.MediaRecorder?.isTypeSupported(m));
+ return new Promise(done=>{let rec,start;const parts=[];
+  const frame=now=>{if(!view.isConnected){if(rec?.state=="recording")rec.stop();return}
+   start??=now;const s=(now-start)/1000;paintType(x,data,year,logo,s%8);
+   if(rec?.state=="recording"&&s>=6)rec.stop();requestAnimationFrame(frame)};
+  paintType(x,data,year,logo,0);
+  try{if(!mime||!view.captureStream)throw 0;
+   rec=new MediaRecorder(view.captureStream(30),{mimeType:mime,videoBitsPerSecond:5e6});
+   rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+   rec.onstop=()=>done(view.isConnected&&parts.length?new File(parts,"bukmi-personalidad.mp4",{type:"video/mp4"}):null);
+   rec.onerror=()=>done(null);rec.start()}
+  catch{rec=null;done(null)}
+  requestAnimationFrame(frame)});
 }

@@ -8,8 +8,9 @@
 :root{--bg:#F7F5F0;--card:#fff;--ink:#202829;--acc:#176F76;--on:#F7F5F0;--soft:#E4F0F1}
 @media(prefers-color-scheme:dark){:root{--bg:#202829;--card:#2c3637;--ink:#F7F5F0;--acc:#9FD0D4;--on:#202829;--soft:#1f4a4e;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'DM Sans',sans-serif}
-main{max-width:520px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 100px}
+html,body{height:100%}body{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'DM Sans',sans-serif}
+main{max-width:520px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 28px}
+#scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 h1,h2{font-family:'DM Serif Display',serif;font-weight:400}
 input,select,textarea,button{font:inherit;width:100%;padding:12px;margin:5px 0;border-radius:14px;border:1px solid var(--acc);background:var(--card);color:var(--ink)}
 button.go{background:var(--acc);color:var(--on);font-weight:700}
@@ -21,7 +22,7 @@ input[type=checkbox]{width:auto}
 .brand img{max-width:200px}
 progress{width:100%;height:10px;appearance:none;-webkit-appearance:none;border:0;border-radius:9px;overflow:hidden;background:var(--soft)}
 progress::-webkit-progress-bar{background:var(--soft)}progress::-webkit-progress-value{background:#EAAE92}progress::-moz-progress-bar{background:#EAAE92}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card)}
+nav{flex:none;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card)}
 nav button{font-size:12px;padding:8px 2px;border:0}
 nav svg{display:block;width:26px;height:26px;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--acc);background:var(--soft);font-weight:700}
@@ -135,7 +136,12 @@ textarea{resize:vertical}button.quiet{border:0;background:none;text-decoration:u
 .enter #g{margin:6px 0;border:1px solid #8884;border-radius:99px;font-weight:700;box-shadow:0 4px 12px #0000001a}.enter .go{border-radius:99px;margin-top:12px;border:0}
 .or{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:13px;opacity:.6}.or::before,.or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.35}
 button.link{width:auto;margin:0;padding:8px;border:0;background:none;color:var(--acc);font-weight:700;font-size:14px}.enter>.link{display:block;margin:6px auto 0}.swap{text-align:center;font-size:14px;margin:12px 0}
+.type .emoji{animation:float 2.6s ease-in-out infinite}.type>*{animation:rise .7s ease-out both}.type>.emoji{animation:float 2.6s ease-in-out infinite}
+.type>:nth-child(3){animation-delay:.15s}.type>:nth-child(4){animation-delay:.3s}.type>:nth-child(5){animation-delay:.6s}.type>:nth-child(6){animation-delay:.9s}.type>:nth-child(7){animation-delay:1.2s}
+.type progress::-webkit-progress-value{transition:width 1s}
+@keyframes float{50%{transform:translateY(-10px) rotate(-6deg) scale(1.08)}}@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@media(prefers-reduced-motion:reduce){.type>*,.type>.emoji{animation:none}}
 </style></head><body>
-<button id="goback" aria-label="Volver atrás" hidden>← Volver</button>
-<main><p id="msg" role="status"></p><div id="v">Cargando…</div></main><nav id="nav" hidden></nav>
+<div id="scroll"><button id="goback" aria-label="Volver atrás" hidden>← Volver</button>
+<main><p id="msg" role="status"></p><div id="v">Cargando…</div></main></div><nav id="nav" hidden></nav>
 <script type="module" src="app.js"></script></body></html>
