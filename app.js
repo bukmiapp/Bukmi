@@ -410,13 +410,14 @@ function editProfile(){
  <section class="panel"><h2>Tus géneros</h2><div class="chips">${GENRES.map((g,i)=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${GENRE_ICON[i]} ${g}</span></label>`).join("")}</div></section>
  <section class="panel"><h2>Club de lectura</h2>${sw("inclub","Pertenezco a un club","Aparecerá en tu perfil",prof.in_club)}<div id="clubbox">${field("club","Nombre del club","text",prof.club,'maxlength=60 placeholder="Ej.: Las Trasnochadoras"')}</div></section>
  <section class="panel"><h2>Meta anual</h2><div class="stepper"><button type="button" data-step="-1" aria-label="Un libro menos">−</button><input id="goal" type="number" min="1" max="1000" value="${Number(prof.goal)}" aria-label="Libros al año"><button type="button" data-step="1" aria-label="Un libro más">+</button></div><p class="center"><small>libros al año</small></p></section>
+ <section class="panel">${sw("showtype","Mostrar mi personalidad lectora","Si la apagas, solo la ves tú",prof.show_type!==false)}</section>
  <section class="panel">${sw("pub","Perfil público","Otras personas podrán encontrarte. Tu diario nunca se ve.",prof.is_public)}</section>
  <button class="go save">Guardar cambios</button></form>
  <button id="back">Cancelar</button><button id="out">Cerrar sesión</button><button id="kill" class="quiet">Eliminar mi cuenta</button>`;
  const club=()=>{$("clubbox").hidden=!$("inclub").checked};$("inclub").onchange=club;club();
  v.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{$("goal").value=Math.max(1,Math.min(1000,(+$("goal").value||12)+Number(b.dataset.step)))});
  toTop();$("back").onclick=run(profile);
- $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.is_public=$("pub").checked;p.in_club=$("inclub").checked;p.club=p.in_club?$("club").value.trim():"";
+ $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.show_type=$("showtype").checked;p.is_public=$("pub").checked;p.in_club=$("inclub").checked;p.club=p.in_club?$("club").value.trim():"";
   p.username=$("username").value.trim().toLowerCase();if(p.username!=prof.username&&!ok(await sb.rpc("username_free",{u:p.username})))return say("Ese nombre de usuario ya existe.");
   prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());await profile();say("Perfil guardado.")});
  $("out").onclick=run(async()=>{ok(await sb.auth.signOut())});

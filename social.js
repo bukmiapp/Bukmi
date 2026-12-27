@@ -1,7 +1,7 @@
 import {summary} from "./resumen.js";
 // Comunidad: buscar lectores, seguirse, ver perfiles públicos, bloquear y denunciar.
 // app = {sb,v,$,me,prof,esc,cover,coverSrc,ok,run,say,mascot,add,back,save}
-const COLS="id,username,name,bio,country,city,genres,avatar,in_club,club";
+const COLS="id,username,name,bio,country,city,genres,avatar,in_club,club,show_type";
 const photo=async(app,p,size)=>{if(p.avatar){const {data}=await app.sb.storage.from("avatars").createSignedUrl(p.avatar,3600);
   if(data)return `<img class="pic" src="${app.esc(data.signedUrl)}" alt="" style="width:${size}px;height:${size}px">`}
  return `<span class="pic" style="width:${size}px;height:${size}px;font-size:${size/2.4}px">${app.esc((p.name||p.username)[0].toUpperCase())}</span>`};
@@ -13,7 +13,7 @@ async function toggle(app,id,following){const t=app.sb.from("follows");
 export async function community(app,tab="all"){const {v,$,esc,run,ok,sb,me}=app;app.back();
  const [n,follows,blocked]=await Promise.all([counts(app),myFollows(app),sb.rpc("my_blocks").then(ok)]);
  v.innerHTML=`<h1>Mis lectores 👯</h1>
- ${app.prof().is_public?"":`<section class="card center"><b>Tu perfil es privado</b><p><small>Para que te encuentren y te sigan, hazlo público. Se verán tu nombre, foto, ciudad y país, géneros, meta, personalidad lectora, club de lectura, libros, notas y reseñas. Tu diario nunca se muestra.</small></p><button class="go" id="open">Hacer público mi perfil</button></section>`}
+ ${app.prof().is_public?"":`<section class="card center"><b>Tu perfil es privado</b><p><small>Para que te encuentren y te sigan, hazlo público. Se verán tu nombre, foto, ciudad y país, géneros, meta, personalidad lectora (si quieres), club de lectura, libros, notas y reseñas. Tu diario nunca se muestra.</small></p><button class="go" id="open">Hacer público mi perfil</button></section>`}
  <div class="tabs3">${[["all","Descubrir",""],["following","Siguiendo",n.following],["followers","Seguidores",n.followers]].map(([k,t,c])=>`<button data-t="${k}" class="${k==tab?"on":""}"><b>${c===""?"🔎":Number(c)}</b><small>${t}</small></button>`).join("")}</div>
  ${tab=="all"?'<form id="f" role="search"><input id="q" type="search" placeholder="Busca por nombre o usuario" aria-label="Buscar personas" enterkeyhint="search"></form>':""}
  <div id="people"><p>Buscando…</p></div>
@@ -59,7 +59,7 @@ export async function person(app,id,tab="all"){const {v,$,esc,run,ok,sb,me}=app;
  <div class="panel trio"><div><b>${Number(n.followers)}</b>seguidores</div><div><b>${Number(n.following)}</b>siguiendo</div><div><b>${read.length}</b>leídos</div></div>
  ${id==me.id?"":`<button class="${following?"":"go"}" id="follow">${following?"✓ Siguiendo":"Seguir"}</button>`}
  ${p.genres?`<p class="likes">${p.genres.split(", ").map(esc).join("  ·  ")}</p>`:""}
- ${type?`<section class="panel persona" style="--c:${type.color}"><span>${type.emoji}</span><div><small>Su personalidad lectora</small><b>${type.name}</b></div></section>`:""}
+ ${type&&p.show_type!==false?`<section class="panel persona" style="--c:${type.color}"><span>${type.emoji}</span><div><small>Su personalidad lectora</small><b>${type.name}</b></div></section>`:""}
  ${row("Sus imprescindibles ♥",loved)}${row("Está leyendo",now)}${row("Leídos",read)}
  ${reviews.length?`<h2>Sus reseñas</h2>${reviews.map(s=>`<section class="card"><b>${esc(s.books.title)}</b><p>${esc(s.review)}</p></section>`).join("")}`:""}
  ${list.length?'<p class="center"><small>Toca un libro para verlo y guardarlo.</small></p>':app.mascot("Todavía no tiene libros en su estante.","duerme")}
