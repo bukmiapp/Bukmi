@@ -50,10 +50,12 @@ async function cropper(file,save,cancel){const img=new Image(),url=URL.createObj
 const ok=({data,error})=>{if(error)throw error;return data};
 const run=f=>async e=>{e?.preventDefault?.();say("");try{await f()}catch(x){say("Error: "+(x.message||"inténtalo de nuevo"))}};
 
+// Instagram y Facebook abren los enlaces en su propio navegador: ahí Google no funciona y no se puede instalar.
+const EMBEDDED=/Instagram|FBAN|FBAV|FB_IAB/i.test(navigator.userAgent);
 function auth(mode="in"){
  $("nav").hidden=true;$("goback").hidden=true;
  const up=mode=="up", rec=mode=="rec";
- v.innerHTML=`<div class="brand"><img src="logo.png" alt="Bukmi"><p>Una vida. Miles de historias.</p></div>${GOOGLE&&!rec?'<button id="g">Continuar con Google</button><p class="center">o con tu correo</p>':""}<form id="f">
+ v.innerHTML=`<div class="brand"><img src="logo.png" alt="Bukmi"><p>Una vida. Miles de historias.</p></div>${EMBEDDED?'<div class="panel" id="outside" role="status"><strong>Abre Bukmi en tu navegador 🧭</strong><p>Toca los tres puntitos <b>···</b> de arriba y elige <b>“Abrir en navegador externo”</b>. Así podrás entrar con Google e instalarla.</p></div>':""}${GOOGLE&&!rec&&!EMBEDDED?'<button id="g">Continuar con Google</button><p class="center">o con tu correo</p>':""}<form id="f">
  ${up?field("n","Nombre o apodo","text","","required maxlength=60")+field("u","Usuario (sin @)","text","",'required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none"')+field("c","País","text","Chile"):""}
  ${field("e","Correo","email","","required autocomplete=email")}
  ${rec?"":field("p","Contraseña (mínimo 8)","password","","required minlength=8")}
