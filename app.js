@@ -11,6 +11,14 @@ const EST={quiero:"Quiero leer",leyendo:"Estoy leyendo",leido:"Leído",abandonad
 const GENRES=["Novela","Romance","Thriller","Policial","Fantasía","Ciencia ficción","Terror","Histórica","Juvenil","Clásicos","Poesía","Biografía","No ficción","Autoayuda","Desarrollo profesional","Cómic y manga"];
 const field=(id,label,type="text",val="",extra="")=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
 const mascot=(t,p="mascota")=>`<div class="brand"><img src="${p}.png" alt="" style="max-width:150px"><p>${t}</p></div>`;
+// Pantalla de espera: un tapiz de libritos que se van moviendo como una ola.
+const bookWall=text=>`<div class="wall" role="status">${Array.from({length:160},(_,i)=>`<svg viewBox="0 0 24 24" aria-hidden="true" style="--c:${["#176F76","#85CED1","#EAAE92","#6D1F33","#C9C2F2"][(i*3+(i/7|0))%5]};--d:${(i%8+(i/8|0))*-0.12}s"><path d="${i%3?"M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zv14":"M6 4a2 2 0 0 1 2-2h11v17H8a2 2 0 0 0-2 2zm0 17a2 2 0 0 0 2 1h11M10 7h5"}"/></svg>`).join("")}<b><span class="pc">0%</span><span class="bar"><i></i></span><small>${text}</small></b></div>`;
+// Cuenta hasta 100. Se queda en 95 mientras el trabajo de verdad no haya terminado.
+async function countUp(work){const wall=v.querySelector(".wall");let done=false,p=0;const start=Date.now(),end=work.finally(()=>done=true);
+ while(p<100&&wall.isConnected){await new Promise(ok=>setTimeout(ok,40));p=Math.min(done?100:95,Math.round(100*(Date.now()-start)/2600));
+  wall.querySelector(".pc").textContent=p+"%";wall.querySelector("i").style.width=p+"%";
+  wall.querySelector("small").textContent=p<35?"Contando tus libros…":p<70?"Buscando tu género favorito…":p<100?"Descubriendo tu personalidad…":"¡Listo! ✨"}
+ await end;await new Promise(ok=>setTimeout(ok,450))}
 const coverSrc=b=>/^https:\/\/(books\.google\.com|[a-z0-9-]+\.mzstatic\.com)\//.test(b.cover_url||"")?b.cover_url:Number(b.cover_id)>0?`https://covers.openlibrary.org/b/id/${Number(b.cover_id)}-M.jpg`:"";
 const cover=b=>coverSrc(b)?`<img src="${esc(coverSrc(b))}" alt="">`:`<div class="nocover"></div>`;
 if(!SUPABASE_URL.startsWith("https://")){v.innerHTML=mascot("Falta conectar la base de datos. Sigue la guía y completa config.js.","duerme");throw 0}
@@ -239,13 +247,14 @@ function shareBtn(btn,filePromise,msg,label="Compartir imagen"){filePromise.then
    else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}}})
  .catch(()=>{btn.textContent="Imagen no disponible"})}
 const coverImg=b=>{const src=coverSrc(b);return src?loadImg(src+(src.includes("?")?"&":"?")+"cb=1",true):Promise.resolve(null)};
-async function wrapped(year){nav("home");back();const all=await mine(),now=new Date().getFullYear();
+async function wrapped(year,quiet){nav("home");back();const all=await mine(),now=new Date().getFullYear();
  const years=[...new Set([String(now),...all.filter(s=>s.status=="leido"&&s.finished).map(s=>s.finished.slice(0,4))])].sort().reverse();
  year=year||String(now);
  const missing=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year)&&!s.genre).slice(0,20);
- if(missing.length){v.innerHTML=mascot("Armando tu año lector…","celebra");
-  await Promise.all(missing.map(async s=>{s.genre=await lookupGenre(s.books.title,s.books.author).catch(()=>"");
-   if(s.genre)await sb.from("shelves").update({genre:s.genre}).eq("user_id",me.id).eq("book_id",s.book_id)}))}
+ const genres=Promise.all(missing.map(async s=>{s.genre=await lookupGenre(s.books.title,s.books.author).catch(()=>"");
+  if(s.genre)await sb.from("shelves").update({genre:s.genre}).eq("user_id",me.id).eq("book_id",s.book_id)}));
+ const read=all.some(s=>s.status=="leido"&&s.finished?.startsWith(year));
+ if(!quiet&&read){v.innerHTML=bookWall("Contando tus libros…");await countUp(genres);if(!v.querySelector(".wall"))return}else await genres;
  const d=summary(all,year),num=n=>n.toFixed(1).replace(".",",");
  v.innerHTML=`<h1>Mi año lector ✨</h1>${years.length>1?`<select id="yr" aria-label="Año">${years.map(y=>`<option ${y==year?"selected":""}>${y}</option>`).join("")}</select>`:""}
  ${!d.read.length?mascot(`Todavía no tienes libros terminados en ${year}. Márcalos como «Leído» y aquí aparece tu resumen.`,"duerme")+'<button class="go" id="add">Agregar un libro</button>':`
@@ -260,7 +269,7 @@ async function wrapped(year){nav("home");back();const all=await mine(),now=new D
  ${d.top?`<section class="card book">${cover(d.top.books)}<div><small>Tu libro del año</small><br><b>${esc(d.top.books.title)}</b><br>${esc(d.top.books.author)}</div></section>`:""}
  <section class="panel center"><h3>Comparte tus libros 📚</h3><canvas id="anim1" class="preview" role="img" aria-label="Resumen animado con tus libros del año"></canvas><button id="sv1" class="go" disabled>Preparando video…</button><button id="s1" class="link" disabled>Preparando imagen…</button></section>`}`;
  v.querySelectorAll("[data-fm]").forEach(b=>b.onclick=run(async()=>{const ids=d.read.filter(s=>!s.format).map(s=>s.book_id);b.disabled=true;
-  ok(await sb.from("shelves").update({format:b.dataset.fm}).eq("user_id",me.id).in("book_id",ids));await wrapped(year)}));
+  ok(await sb.from("shelves").update({format:b.dataset.fm}).eq("user_id",me.id).in("book_id",ids));await wrapped(year,true)}));
  if($("yr"))$("yr").onchange=run(()=>wrapped($("yr").value));
  if($("add"))$("add").onclick=run(async()=>search());
  if(!d.read.length)return;
