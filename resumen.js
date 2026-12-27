@@ -110,11 +110,11 @@ export async function yearCard(data,year,covers,logo){
  const [c,x]=canvas("#176F76");paintYear(x,data,year,covers,logo);return toFile(c,`bukmi-mi-${year}.png`);
 }
 // Colores de la tarjeta de personalidad. Cada persona elige el suyo.
-export const THEMES={aqua:{name:"Celeste",bg:"#85CED1",ink:"#12343B",box:"#F7F5F0",label:"#14606A",light:true},
- burdeo:{name:"Burdeo",bg:"#6D1F33",ink:"#F7F5F0",box:"#F7F5F0",label:"#6D1F33",light:false},
- nube:{name:"Blanco nube",bg:"#F0EEE9",ink:"#202829",box:"#FFFFFF",label:"#176F76",light:true}};
+export const THEMES={nube:{name:"Blanco nube",bg:"#F0EEE9",ink:"#202829",box:"#FFFFFF",label:"#176F76",light:true},
+ aqua:{name:"Celeste",bg:"#85CED1",ink:"#12343B",box:"#F7F5F0",label:"#14606A",light:true},
+ burdeo:{name:"Burdeo",bg:"#6D1F33",ink:"#F7F5F0",box:"#F7F5F0",label:"#6D1F33",light:false}};
 // Tarjeta de personalidad en el segundo "s" de la animación (sin "s": quieta, con todo a la vista).
-function paintType(x,data,year,logo,s=99,theme=THEMES.aqua){
+function paintType(x,data,year,logo,s=99,theme=THEMES.nube){
  const t=data.type;
  const still=s>=99, m=still?0:s;
  x.textAlign="center";x.fillStyle=theme.bg;x.fillRect(0,0,W,H);

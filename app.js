@@ -274,7 +274,7 @@ async function wrapped(year){nav("home");back();const all=await mine(),now=new D
  // Los videos se graban de a uno para no exigirle demasiado al teléfono.
  const ready=(btn,video)=>{if(video)shareBtn(btn,Promise.resolve(video),msg,"Compartir video ✨");else btn.hidden=true};
  const busy=(btn,text)=>{btn.hidden=false;btn.disabled=true;btn.onclick=null;btn.textContent=text};
- let color="aqua";try{const c=localStorage.getItem("bukmi-color");if(THEMES[c])color=c}catch{}
+ let color="nube";try{const c=localStorage.getItem("bukmi-color");if(THEMES[c])color=c}catch{}
  const personality=async()=>{if(!d.type)return;const theme=THEMES[color],box=v.querySelector(".type");
   box.style.cssText=`background:${theme.bg};color:${theme.ink};--box:${theme.box}`;
   v.querySelectorAll("[data-theme]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.theme==color));
