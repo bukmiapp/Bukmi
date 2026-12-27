@@ -74,8 +74,10 @@ const ratings=async books=>{if(!books.length)return{};const {data}=await sb.rpc(
 const general=r=>r?`★ ${esc(Number(r.average).toFixed(1).replace(".",","))} en Bukmi (${Number(r.votes)} ${r.votes==1?"calificación":"calificaciones"})`:"";
 const mine=async()=>ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id));
 const pct=s=>{const t=s.pages||s.books.pages;return t?Math.min(100,Math.round(100*s.page/t)):0};
-async function list(rows){const gen=await ratings(rows.map(s=>s.books));const box=v.querySelector("#l");if(!box)return;box.innerHTML=rows.map((s,i)=>`<button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · Tu nota: "+esc(String(s.rating).replace(".",",")):""}</small>${gen[s.books.work_key]?`<br><small>${general(gen[s.books.work_key])}</small>`:""}${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button>`).join("");
- v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])))}
+async function list(rows){const gen=await ratings(rows.map(s=>s.books));const box=v.querySelector("#l");if(!box)return;box.innerHTML=rows.map((s,i)=>`<div class="fila"><button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · Tu nota: "+esc(String(s.rating).replace(".",",")):""}</small>${gen[s.books.work_key]?`<br><small>${general(gen[s.books.work_key])}</small>`:""}${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button><button class="heart" data-h="${i}" aria-pressed="${!!s.favorite}" aria-label="Me encantó">${s.favorite?"♥":"♡"}</button></div>`).join("");
+ v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
+ v.querySelectorAll("[data-h]").forEach(b=>b.onclick=run(async()=>{const s=rows[b.dataset.h],favorite=!s.favorite;b.disabled=true;
+  try{ok(await sb.from("shelves").update({favorite}).eq("user_id",me.id).eq("book_id",s.books.id));s.favorite=favorite;b.textContent=favorite?"♥":"♡";b.setAttribute("aria-pressed",favorite)}finally{b.disabled=false}}))}
 async function home(){nav("home");const all=await mine();
  const by=k=>all.filter(s=>s.status==k),now=by("leyendo"),read=by("leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||""))),want=by("quiero");
  const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal)),h=new Date().getHours();
@@ -95,9 +97,9 @@ async function home(){nav("home");const all=await mine();
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped,shelves,battle})[b.dataset.go]()))}
 async function library(f="todos"){nav("library");const all=await mine();
- v.innerHTML=`<h1>Mi biblioteca</h1>${gameButtons}<select id="f">${Object.entries({todos:"Todos",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
+ v.innerHTML=`<h1>Mi biblioteca</h1>${gameButtons}<select id="f">${Object.entries({todos:"Todos",favoritos:"♥ Me encantaron",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({shelves,battle})[b.dataset.go]()));
- $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||s.status==f))}
+ $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||(f=="favoritos"?s.favorite:s.status==f)))}
 const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\(.*?\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
 const pagesOk=n=>n>0&&n<=20000?Math.round(n):null;
 const getJson=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout?.(8000)});if(!r.ok)throw new Error(r.status);return r.json()};
