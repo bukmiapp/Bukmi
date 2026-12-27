@@ -51,7 +51,11 @@ export function summary(all,year){
   else type=TYPES.find(t=>t.genres.includes(genres[0][0]))||EXPLORER}
  else if(read.length)type=BY_COUNT.find(c=>read.length>=c[0])[1];
  if(read.length<MIN_BOOKS)type=null;
- const mix=genres.slice(0,3).map(([g,n])=>[g,Math.round(100*n/tagged)]);
+ // Los porcentajes siempre suman 100: hasta 4 géneros; si hay más, el resto va junto en «Otros».
+ const parts=genres.length>4?[...genres.slice(0,3),["Otros",genres.slice(3).reduce((t,g)=>t+g[1],0)]]:genres;
+ const mix=parts.map(([g,n])=>[g,Math.floor(100*n/tagged),(100*n/tagged)%1]);
+ let left=mix.length?100-mix.reduce((t,m)=>t+m[1],0):0;
+ [...mix].sort((a,b)=>b[2]-a[2]).forEach(m=>{if(left>0){m[1]++;left--}});
  const average=rated.length?rated.reduce((a,s)=>a+Number(s.rating),0)/rated.length:0;
  const top=[...rated].sort((a,b)=>b.rating-a.rating||b.favorite-a.favorite)[0]||read.find(s=>s.favorite)||null;
  const formats=count(read.map(s=>s.format)),known=formats.reduce((t,f)=>t+f[1],0);
