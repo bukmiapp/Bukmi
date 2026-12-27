@@ -51,7 +51,7 @@ function nav(k){$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).ma
  $("nav").querySelectorAll("button").forEach(b=>b.onclick=run(()=>({home,search,library,profile})[b.dataset.k]()))}
 const mine=async()=>ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id));
 const pct=s=>{const t=s.pages||s.books.pages;return t?Math.min(100,Math.round(100*s.page/t)):0};
-function list(rows){v.querySelector("#l").innerHTML=rows.map((s,i)=>`<button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · ★ "+esc(s.rating):""}</small>${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button>`).join("");
+function list(rows){v.querySelector("#l").innerHTML=rows.map((s,i)=>`<button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · ★ "+esc(String(s.rating).replace(".",",")):""}</small>${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button>`).join("");
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])))}
 async function home(){nav("home");const all=await mine(),now=all.filter(s=>s.status=="leyendo"),y=String(new Date().getFullYear()),n=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(y)).length;
  const pic=await face(56);
@@ -100,17 +100,19 @@ async function detail(s){nav("library");const b=s.books;
  const st=ok(await sb.rpc("book_stats",{b:b.id}))[0];
  const note=ok(await sb.from("notes").select("body").eq("user_id",me.id).eq("book_id",b.id).maybeSingle());
  v.innerHTML=`<div class="card book">${cover(b)}<div><h2>${esc(b.title)}</h2>${esc(b.author)}</div></div>
- <div class="card">En Bukmi: ${st.reading} leyendo · ${st.finished} lo leyeron · ${st.wanted} quieren leerlo${st.average?" · ★ "+esc(st.average):""}</div>
+ <div class="card">En Bukmi: ${st.reading} leyendo · ${st.finished} lo leyeron · ${st.wanted} quieren leerlo${st.average?" · ★ "+esc(String(st.average).replace(".",",")):""}</div>
  <form id="f"><label>Estado<select id="s">${Object.entries(EST).map(([k,n])=>`<option value="${k}" ${k==s.status?"selected":""}>${n}</option>`).join("")}</select></label>
  ${field("pg","Página actual","number",s.page,"min=0")}${field("tp","Páginas totales","number",s.pages||b.pages||"","min=1 max=20000")}
  ${field("st","Inicio","date",s.started||"")}${field("en","Término","date",s.finished||"")}
- ${field("ra","Estrellas (0,5 a 5)","number",s.rating||"","min=0.5 max=5 step=0.5")}
+ ${field("ra","Estrellas (0,5 a 5, por ejemplo 4,2)","text",s.rating?String(s.rating).replace(".",","):"",'inputmode="decimal" maxlength=3')}
  <label><input type="checkbox" id="fa" ${s.favorite?"checked":""}> Favorito</label>
  <label>Reseña (visible si tu perfil es público)<textarea id="rv" rows="3" maxlength="3000">${esc(s.review)}</textarea></label>
  <label>Diario privado (solo tú)<textarea id="no" rows="4" maxlength="5000">${esc(note?.body)}</textarea></label>
  <button class="go">Guardar</button></form><button id="del">Quitar de mi biblioteca</button>`;
- $("f").onsubmit=run(async()=>{const status=$("s").value,finishedNow=status=="leido"&&s.status!="leido";
-  ok(await sb.from("shelves").update({status,page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating:+$("ra").value||null,favorite:$("fa").checked,review:$("rv").value}).eq("user_id",me.id).eq("book_id",b.id));
+ $("f").onsubmit=run(async()=>{const stars=$("ra").value.trim().replace(",","."),rating=stars?Number(stars):null;
+  if(stars&&!(/^\d(\.\d)?$/.test(stars)&&rating>=0.5&&rating<=5))return say("Las estrellas van de 0,5 a 5, con un decimal. Por ejemplo 4,2.");
+  const status=$("s").value,finishedNow=status=="leido"&&s.status!="leido";
+  ok(await sb.from("shelves").update({status,page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating,favorite:$("fa").checked,review:$("rv").value}).eq("user_id",me.id).eq("book_id",b.id));
   ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value}));
   await library();if(finishedNow)v.insertAdjacentHTML("afterbegin",mascot("¡Terminaste una historia!","celebra"));else say("Guardado.")});
  $("del").onclick=run(async()=>{if(!confirm("¿Quitar este libro y tu diario sobre él?"))return;ok(await sb.from("shelves").delete().eq("user_id",me.id).eq("book_id",b.id));await library()});
