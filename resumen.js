@@ -112,6 +112,11 @@ const put=(x,c)=>{const h=220,w=h*c.width/c.height;x.drawImage(c,540-w/2,1678,w,
 const ease=(s,from,len=.6)=>{const p=Math.max(0,Math.min(1,(s-from)/len));return 1-(1-p)**3};
 const show=(x,s,from,draw,dy=60)=>{const p=ease(s,from);if(!p)return;x.save();x.globalAlpha=p;x.translate(0,(1-p)*dy);draw();x.restore()};
 
+// Cada libro se dibuja una sola vez (recorte y sombra) y en el video solo se mueve esa imagen.
+// Hacerlo en cada cuadro es demasiado para algunos teléfonos y el video queda detenido.
+const sprites=new WeakMap(),PAD=40;
+function sprite(book,w,h){let c=sprites.get(book);if(c?.key!=w+"x"+h){c=document.createElement("canvas");c.width=Math.ceil(w)+PAD*2;c.height=Math.ceil(h)+PAD*2;c.key=w+"x"+h;
+ const x=c.getContext("2d");x.textAlign="center";x.save();x.shadowColor="#0006";x.shadowBlur=16;x.shadowOffsetY=8;x.fillStyle="#F7F5F0";x.fillRect(PAD,PAD,w,h);x.restore();drawCover(x,book.img,book.title,PAD,PAD,w,h);sprites.set(book,c)}return c}
 // Resumen del año en el segundo "s" de la animación (sin "s": quieto, con todo a la vista).
 const MAX=35;
 function paintYear(x,data,year,covers,logo,s=99){
@@ -131,8 +136,7 @@ function paintYear(x,data,year,covers,logo,s=99){
  for(let i=0;i<n;i++){const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),px=540-(inRow*(w+gap)-gap)/2+(i%cols)*(w+gap),py=first+row*(h+46);
   const from=1+i*(2.4/n),p=ease(s,from,.7);if(!p)continue;
   const float=still||p<1?0:Math.sin(m*2.2+i*.8)*5-5;
-  x.save();x.globalAlpha=Math.min(1,p*1.5);x.shadowColor="#0006";x.shadowBlur=16;x.shadowOffsetY=8;
-  drawCover(x,covers[i].img,covers[i].title,px,py+(1-p)*380+float,w,h);x.restore()}
+  x.save();x.globalAlpha=Math.min(1,p*1.5);x.drawImage(sprite(covers[i],w,h),px-PAD,py+(1-p)*380+float-PAD);x.restore()}
  if(covers.length>MAX){x.fillStyle="#F7F5F0";x.font=sans(32);x.fillText(`+ ${covers.length-MAX} más`,540,first+rows*(h+46)+2)}
  const boxes=[data.genres[0]&&["MI GÉNERO FAVORITO",data.genres[0][0]],data.author&&["AUTOR MÁS LEÍDO",data.author[0]]].filter(Boolean);
  boxes.forEach(([label,value],i)=>show(x,s,3.6+i*.4,()=>{const w=boxes.length>1?455:700,left=540-(boxes.length*w+(boxes.length-1)*30)/2+i*(w+30);
@@ -177,7 +181,7 @@ function record(view,paint,name){
    start??=now;const s=(now-start)/1000,busy=rec?.state=="recording",r=view.getBoundingClientRect();
    if(busy||(r.bottom>0&&r.top<innerHeight))paint(x,s%8);
    if(busy&&s>=6)rec.stop();requestAnimationFrame(frame)};
-  paint(x,0);
+  paint(x,99);paint(x,0); // prepara las portadas antes de empezar a grabar
   try{if(!mime||!view.captureStream)throw 0;
    rec=new MediaRecorder(view.captureStream(30),{mimeType:mime,videoBitsPerSecond:5e6});
    rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
