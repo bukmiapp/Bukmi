@@ -2,6 +2,7 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 import {SUPABASE_URL,SUPABASE_KEY,GOOGLE} from "./config.js";
 import {summary,yearCard,typeCard,lookupGenre} from "./resumen.js";
 import * as juegos from "./juegos.js";
+import * as social from "./social.js";
 const $=i=>document.getElementById(i), v=$("v");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const say=t=>{$("msg").textContent=t;if(t)scrollTo(0,0)};
@@ -91,6 +92,7 @@ async function home(){nav("home");last=home;const all=await mine();
  <p>${hi},</p><h1>${esc((prof.name||prof.username).split(" ")[0])}</h1><small>${line}</small></header>
  <section class="goal"><div class="ring" style="--q:${q}%"><span><b>${n}</b>de ${Number(prof.goal)}</span></div><div><b>Tu meta ${y}</b><p>${n>=prof.goal?"¡La cumpliste! 🎉":`Te faltan ${prof.goal-n} ${prof.goal-n==1?"libro":"libros"}`}</p></div><img src="${n>=prof.goal?"celebra":"mascota"}.png" alt=""></section>
  <button class="wrapped" data-go="wrapped">✨ Mi año lector ${y}<small>Tu resumen y personalidad, para compartir</small></button>
+ <button class="wishbtn social" data-go="community">👯 Comunidad</button>
  <button class="wishbtn" data-go="foryou">💡 Para ti: libros que te pueden gustar</button>
  ${gameButtons}
  <h2>Estás leyendo</h2><div id="l">${now.map(s=>`<button class="card book now" data-i="${key(s)}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% · Toca para actualizar</small></div></button>`).join("")}</div>
@@ -99,7 +101,7 @@ async function home(){nav("home");last=home;const all=await mine();
  ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}
  <button class="go" data-go="search">+ Agregar un libro</button>`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
- v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped,shelves,battle,foryou:forYou})[b.dataset.go]()))}
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped,shelves,battle,foryou:forYou,community})[b.dataset.go]()))}
 // Lista de deseos: se eligen libros «quiero leer» y se comparten como mensaje o imagen.
 async function wishCard(title,books){const [logo,pics]=await Promise.all([loadImg("logo.png"),Promise.all(books.slice(0,7).map(coverImg))]);await document.fonts?.ready;
  const make=withPics=>{const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");
@@ -303,9 +305,10 @@ async function profile(){nav("profile");last=profile;const [all,pic]=await Promi
  ${d.type?`<button class="persona" id="persona" style="background:${d.type.color}"><span>${d.type.emoji}</span><div><small>Mi personalidad lectora</small><b>${d.type.name}</b></div></button>`:""}
  ${loved.length?`<h2>Mis amores ♥</h2><div class="shelf">${loved.map((s,i)=>`<button class="mini" data-i="${i}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):"♥"}</small></button>`).join("")}</div>`:""}
  <h2>Mis logros</h2><div class="badges">${badges.map(([e,n,got,how])=>`<div class="${got?"got":""}"><span>${e}</span><b>${n}</b><small>${got?"¡Conseguido!":how}</small></div>`).join("")}</div>
- <button class="go" id="edit">✏️ Editar perfil</button>`;
+ <button id="people">👯 Comunidad y seguidores</button><button class="go" id="edit">✏️ Editar perfil</button>`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(loved[b.dataset.i])));
  if($("persona"))$("persona").onclick=run(()=>wrapped(year));
+ $("people").onclick=run(community);
  $("edit").onclick=run(async()=>editProfile());
  if($("see"))$("see").onclick=()=>{const o=document.createElement("button");o.className="viewer";o.setAttribute("aria-label","Cerrar foto");const img=$("see").querySelector("img").cloneNode();img.removeAttribute("style");o.append(img);o.onclick=()=>o.remove();document.body.append(o)};
  $("photo").onchange=run(async()=>{const file=$("photo").files[0];if(!file)return;
@@ -325,9 +328,11 @@ function editProfile(){
  $("kill").onclick=run(async()=>{if(prompt("Se borrará todo. Escribe ELIMINAR")!="ELIMINAR")return;if(prof.avatar)ok(await sb.storage.from("avatars").remove([prof.avatar]));ok(await sb.rpc("delete_me"));await sb.auth.signOut({scope:"local"})});
 }
 let recovering=false;
-let last=home;
-const back=()=>{$("goback").hidden=false};
-$("goback").onclick=run(()=>{scrollTo(0,0);return last()});
+let last=home,prev=null;
+const back=to=>{prev=to||null;$("goback").hidden=false};
+$("goback").onclick=run(()=>{scrollTo(0,0);return (prev||last)()});
+async function community(){nav("home");await social.community({sb,v,$,me,prof:()=>prof,esc,cover,coverSrc,ok,run,say,mascot,add,back,
+ save:async p=>{prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single())}})}
 // Saludo al entrar: se va solo, o al tocarlo.
 function hello(){const o=document.createElement("button");o.className="hello";
  o.innerHTML=`<img src="mascota.png" alt=""><b>¡Hola, ${esc((prof.name||prof.username).split(" ")[0])}! 👋</b><span>¿Qué historia vivimos hoy?</span>`;
