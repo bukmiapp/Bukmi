@@ -392,9 +392,9 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
   ["✍️","Con opinión",all.some(s=>s.review),"Escribe una reseña"],["⭐","Paladar crítico",rated.length>=10,"Califica 10 libros"],["🏆","Meta cumplida",d.read.length>=prof.goal,`Termina ${Number(prof.goal)} este año`]];
  const place=[prof.city,prof.country].filter(Boolean).join(", "),goal=Number(prof.goal),done=d.read.length;
  v.innerHTML=`<header class="me"><div class="avatar">${pic?`<button id="see" aria-label="Ver foto">${pic}</button>`:'<img src="mascota.png" alt="">'}<label aria-label="Cambiar foto de perfil">📷<input id="photo" type="file" accept="image/*"></label></div>
-  <div><h1>${esc(prof.name||prof.username)}</h1>${place?`<small>${esc(place)}</small>`:""}</div></header>
+  <div><h1>${esc(prof.name||prof.username)}${prof.in_club&&prof.club_founder?'<span class="founder" role="img" aria-label="Fundadora de club" title="Fundadora de club"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8C10 6.500 7.500 6.500 5.500 7.200v9.300c2-.700 4.500-.700 6.500.800 2-1.500 4.500-1.500 6.500-.800V7.200c-2-.700-4.500-.700-6.500.800zv9"/></svg></span>':""}</h1>${place?`<small>${esc(place)}</small>`:""}</div></header>
  ${prof.bio?`<p class="bio">${esc(prof.bio)}</p>`:""}
- ${prof.in_club?`<p class="club">📚 ${prof.club?"Club "+esc(prof.club.replace(/^club\s+/i,"")):"En un club de lectura"}</p>`:""}
+ ${prof.in_club?`<p class="club">📚 ${prof.club_founder?"Fundadora "+(prof.club?"del Club "+esc(prof.club.replace(/^club\s+/i,"")):"de un club de lectura"):prof.club?"Club "+esc(prof.club.replace(/^club\s+/i,"")):"En un club de lectura"}</p>`:""}
  <div class="panel trio"><button data-c="followers"><b>${Number(fans.followers)}</b>seguidores</button><button data-c="following"><b>${Number(fans.following)}</b>siguiendo</button><div><b>${read.length}</b>leídos</div></div>
  <div class="row acts"><button class="go" id="edit">Editar perfil</button><button data-c="all">Buscar lectores</button></div>
  ${prof.genres?`<p class="likes">${prof.genres.split(", ").map(esc).join("  ·  ")}</p>`:""}
@@ -419,7 +419,7 @@ function editProfile(){
  v.innerHTML=`<header class="edit-head"><h1>Editar perfil ✏️</h1><p>Cuéntale a Bukmi quién eres como lectora o lector.</p></header><form id="f" class="edit">
  <section class="panel"><h2>Sobre ti</h2>${field("name","Nombre","text",prof.name,"maxlength=60")}${field("username","Usuario (sin @)","text",prof.username,'required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none"')}<label>Biografía<textarea id="bio" rows="3" maxlength="300" placeholder="¿Qué historias te atrapan?">${esc(prof.bio)}</textarea></label><div class="row">${field("country","País","text",prof.country)}${field("city","Ciudad","text",prof.city,'placeholder="Opcional"')}</div></section>
  <section class="panel"><h2>Tus géneros</h2><div class="chips">${GENRES.map((g,i)=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${GENRE_ICON[i]} ${g}</span></label>`).join("")}</div></section>
- <section class="panel"><h2>Club de lectura</h2>${sw("inclub","Pertenezco a un club","Aparecerá en tu perfil",prof.in_club)}<div id="clubbox">${field("club","Nombre del club","text",prof.club,'maxlength=60 placeholder="Ej.: Las Trasnochadoras"')}</div></section>
+ <section class="panel"><h2>Club de lectura</h2>${sw("inclub","Pertenezco a un club","Aparecerá en tu perfil",prof.in_club)}<div id="clubbox">${field("club","Nombre del club","text",prof.club,'maxlength=60 placeholder="Ej.: Las Trasnochadoras"')}${sw("founder","Yo fundé este club","Tu perfil mostrará la insignia celeste",prof.club_founder)}</div></section>
  <section class="panel"><h2>Meta anual</h2><div class="stepper"><button type="button" data-step="-1" aria-label="Un libro menos">−</button><input id="goal" type="number" min="1" max="1000" value="${Number(prof.goal)}" aria-label="Libros al año"><button type="button" data-step="1" aria-label="Un libro más">+</button></div><p class="center"><small>libros al año</small></p></section>
  <section class="panel">${sw("showtype","Mostrar mi personalidad lectora","Si la apagas, solo la ves tú",prof.show_type!==false)}</section>
  <section class="panel">${sw("pub","Perfil público","Otras personas podrán encontrarte. Tu diario nunca se ve.",prof.is_public)}</section>
@@ -428,7 +428,7 @@ function editProfile(){
  const club=()=>{$("clubbox").hidden=!$("inclub").checked};$("inclub").onchange=club;club();
  v.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>{$("goal").value=Math.max(1,Math.min(1000,(+$("goal").value||12)+Number(b.dataset.step)))});
  toTop();$("back").onclick=run(profile);
- $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.show_type=$("showtype").checked;p.is_public=$("pub").checked;p.in_club=$("inclub").checked;p.club=p.in_club?$("club").value.trim():"";
+ $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.show_type=$("showtype").checked;p.is_public=$("pub").checked;p.in_club=$("inclub").checked;p.club=p.in_club?$("club").value.trim():"";p.club_founder=p.in_club&&$("founder").checked;
   p.username=$("username").value.trim().toLowerCase();if(p.username!=prof.username&&!ok(await sb.rpc("username_free",{u:p.username})))return say("Ese nombre de usuario ya existe.");
   prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());await profile();say("Perfil guardado.")});
  $("out").onclick=run(async()=>{ok(await sb.auth.signOut())});
