@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176F76"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Bukmi</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;700&display=swap">
+<style>
+:root{--bg:#F7F5F0;--card:#fff;--ink:#202829;--acc:#176F76;--on:#F7F5F0;--soft:#E4F0F1}
+@media(prefers-color-scheme:dark){:root{--bg:#202829;--card:#2c3637;--ink:#F7F5F0;--acc:#9FD0D4;--on:#202829;--soft:#1f4a4e;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'DM Sans',sans-serif}
+main{max-width:520px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 100px}
+h1,h2{font-family:'DM Serif Display',serif;font-weight:400}
+input,select,textarea,button{font:inherit;width:100%;padding:12px;margin:5px 0;border-radius:14px;border:1px solid var(--acc);background:var(--card);color:var(--ink)}
+button.go{background:var(--acc);color:var(--on);font-weight:700}
+input[type=checkbox]{width:auto}
+.card{background:var(--card);border-radius:18px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+.book{display:flex;gap:14px;text-align:left;border:0}
+.book img,.nocover{width:62px;height:94px;object-fit:cover;border-radius:6px;background:var(--soft);flex:none}
+.brand{background:#E4F0F1;color:#202829;text-align:center;border-radius:22px;padding:18px}
+.brand img{max-width:200px}
+progress{width:100%;height:10px;appearance:none;-webkit-appearance:none;border:0;border-radius:9px;overflow:hidden;background:var(--soft)}
+progress::-webkit-progress-bar{background:var(--soft)}progress::-webkit-progress-value{background:#EAAE92}progress::-moz-progress-bar{background:#EAAE92}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--card)}
+nav button{font-size:12px;padding:8px 2px;border:0}
+nav button.on{background:var(--soft);font-weight:700}
+</style></head><body>
+<main><p id="msg" role="status"></p><div id="v">Cargando…</div></main><nav id="nav" hidden></nav>
+<script type="module" src="app.js"></script></body></html>

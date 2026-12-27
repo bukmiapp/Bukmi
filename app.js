@@ -1,0 +1,105 @@
+import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import {SUPABASE_URL,SUPABASE_KEY} from "./config.js";
+const $=i=>document.getElementById(i), v=$("v");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const say=t=>{$("msg").textContent=t;if(t)scrollTo(0,0)};
+const EST={quiero:"Quiero leer",leyendo:"Estoy leyendo",leido:"Leído",abandonado:"Abandonado"};
+const field=(id,label,type="text",val="",extra="")=>`<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
+const mascot=(t,p="mascota")=>`<div class="brand"><img src="${p}.png" alt="" style="max-width:150px"><p>${t}</p></div>`;
+const cover=b=>Number(b.cover_id)>0?`<img src="https://covers.openlibrary.org/b/id/${Number(b.cover_id)}-M.jpg" alt="">`:`<div class="nocover"></div>`;
+if(!SUPABASE_URL.startsWith("https://")){v.innerHTML=mascot("Falta conectar la base de datos. Sigue la guía y completa config.js.","duerme");throw 0}
+const sb=createClient(SUPABASE_URL,SUPABASE_KEY);
+let me=null, prof=null;
+const ok=({data,error})=>{if(error)throw error;return data};
+const run=f=>async e=>{e?.preventDefault?.();say("");try{await f()}catch(x){say("Error: "+(x.message||"inténtalo de nuevo"))}};
+
+function auth(mode="in"){
+ $("nav").hidden=true;
+ const up=mode=="up", rec=mode=="rec";
+ v.innerHTML=`<div class="brand"><img src="logo.png" alt="Bukmi"><p>Una vida. Miles de historias.</p></div><form id="f">
+ ${up?field("n","Nombre o apodo","text","","required maxlength=60")+field("u","Usuario (sin @)","text","",'required pattern="[a-z0-9_]{3,20}" autocapitalize="none"')+field("c","País","text","Chile"):""}
+ ${field("e","Correo","email","","required autocomplete=email")}
+ ${rec?"":field("p","Contraseña (mínimo 8)","password","","required minlength=8")}
+ ${up?'<label><input type="checkbox" required> Acepto la <a href="privacidad.html">política de privacidad</a></label>':""}
+ <button class="go">${up?"Crear mi cuenta":rec?"Enviar enlace":"Entrar"}</button></form>
+ <button id="a">${up||rec?"Ya tengo cuenta":"Crear cuenta"}</button>${mode=="in"?'<button id="r">Olvidé mi contraseña</button>':""}`;
+ $("a").onclick=()=>auth(up||rec?"in":"up"); if($("r"))$("r").onclick=()=>auth("rec");
+ $("f").onsubmit=run(async()=>{
+  const email=$("e").value.trim(), redirect=location.origin+location.pathname;
+  if(rec){ok(await sb.auth.resetPasswordForEmail(email,{redirectTo:redirect}));return say("Revisa tu correo para cambiar la contraseña.")}
+  if(up){const username=$("u").value;if(!ok(await sb.rpc("username_free",{u:username})))return say("Ese nombre de usuario ya existe.");
+   ok(await sb.auth.signUp({email,password:$("p").value,options:{emailRedirectTo:redirect,data:{username,name:$("n").value,country:$("c").value}}}));
+   return say("Te enviamos un correo. Confírmalo y luego entra.")}
+  ok(await sb.auth.signInWithPassword({email,password:$("p").value}));
+ });
+}
+function newPassword(){
+ $("nav").hidden=true;
+ v.innerHTML=`<h2>Nueva contraseña</h2><form id="f">${field("p","Contraseña (mínimo 8)","password","","required minlength=8")}<button class="go">Guardar</button></form>`;
+ $("f").onsubmit=run(async()=>{ok(await sb.auth.updateUser({password:$("p").value}));await home();say("Contraseña actualizada.")});
+}
+const tabs={home:"Inicio",search:"Buscar",library:"Biblioteca",profile:"Perfil"};
+function nav(k){$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).map(([i,n])=>`<button data-k="${i}" class="${i==k?"on":""}">${n}</button>`).join("");
+ $("nav").querySelectorAll("button").forEach(b=>b.onclick=run(()=>({home,search,library,profile})[b.dataset.k]()))}
+const mine=async()=>ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id));
+const pct=s=>{const t=s.pages||s.books.pages;return t?Math.min(100,Math.round(100*s.page/t)):0};
+function list(rows){v.querySelector("#l").innerHTML=rows.map((s,i)=>`<button class="card book" data-i="${i}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br>${esc(s.books.author)}<br><small>${EST[s.status]}${s.rating?" · ★ "+esc(s.rating):""}</small>${s.status=="leyendo"?`<progress max="100" value="${pct(s)}"></progress><small>${pct(s)}%</small>`:""}</div></button>`).join("");
+ v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])))}
+async function home(){nav("home");const all=await mine(),now=all.filter(s=>s.status=="leyendo"),y=String(new Date().getFullYear()),n=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(y)).length;
+ v.innerHTML=`<h1>Hola, ${esc(prof.name||prof.username)}</h1><div class="card">Meta ${y}: ${n} de ${prof.goal}<progress max="${prof.goal}" value="${n}"></progress></div>${n>=prof.goal?mascot("¡Meta cumplida!","celebra"):""}<h2>Estás leyendo</h2><div id="l"></div>${now.length?"":mascot("Elige tu próxima historia en Buscar.")}`;list(now)}
+async function library(f="todos"){nav("library");const all=await mine();
+ v.innerHTML=`<h1>Mi biblioteca</h1><select id="f">${Object.entries({todos:"Todos",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
+ $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||s.status==f))}
+function search(){nav("search");
+ v.innerHTML=`<h1>Buscar libros</h1><form id="f">${field("q","Título, autor o ISBN","search","","required")}<button class="go">Buscar</button></form><div id="r"></div>
+ <h2>¿No aparece?</h2><form id="m">${field("t","Título","text","","required maxlength=300")}${field("au","Autor")}<button>Agregar a mano</button></form><p><small>Catálogo: Open Library.</small></p>`;
+ $("m").onsubmit=run(()=>add({work_key:"manual:"+crypto.randomUUID(),title:$("t").value.trim(),author:$("au").value.trim()}));
+ $("f").onsubmit=run(async()=>{$("r").textContent="Buscando…";
+  const res=await fetch("https://openlibrary.org/search.json?limit=20&lang=es&fields=key,title,author_name,cover_i,number_of_pages_median,editions,editions.title,editions.cover_i&q="+encodeURIComponent($("q").value));
+  if(!res.ok)throw new Error("El catálogo no respondió");
+  const found=(await res.json()).docs.map(d=>({work_key:d.key,title:(d.editions?.docs?.[0]?.title||d.title).slice(0,300),author:(d.author_name?.[0]||"").slice(0,200),cover_id:d.editions?.docs?.[0]?.cover_i||d.cover_i||null,pages:d.number_of_pages_median>0&&d.number_of_pages_median<=20000?d.number_of_pages_median:null}));
+  $("r").innerHTML=found.map((b,i)=>`<button class="card book" data-i="${i}">${cover(b)}<div><b>${esc(b.title)}</b><br>${esc(b.author)}<br><small>Agregar</small></div></button>`).join("")||"<p>Sin resultados.</p>";
+  $("r").querySelectorAll("[data-i]").forEach(e=>e.onclick=run(()=>add(found[e.dataset.i])))});
+}
+async function add(b){
+ let book=ok(await sb.from("books").select("*").eq("work_key",b.work_key).maybeSingle());
+ if(!book)book=ok(await sb.from("books").insert(b).select().single());
+ let s=ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id).eq("book_id",book.id).maybeSingle());
+ if(!s)s=ok(await sb.from("shelves").insert({book_id:book.id}).select("*, books(*)").single());
+ await detail(s);
+}
+async function detail(s){nav("library");const b=s.books;
+ const st=ok(await sb.rpc("book_stats",{b:b.id}))[0];
+ const note=ok(await sb.from("notes").select("body").eq("user_id",me.id).eq("book_id",b.id).maybeSingle());
+ v.innerHTML=`<div class="card book">${cover(b)}<div><h2>${esc(b.title)}</h2>${esc(b.author)}</div></div>
+ <div class="card">En Bukmi: ${st.reading} leyendo · ${st.finished} lo leyeron · ${st.wanted} quieren leerlo${st.average?" · ★ "+esc(st.average):""}</div>
+ <form id="f"><label>Estado<select id="s">${Object.entries(EST).map(([k,n])=>`<option value="${k}" ${k==s.status?"selected":""}>${n}</option>`).join("")}</select></label>
+ ${field("pg","Página actual","number",s.page,"min=0")}${field("tp","Páginas totales","number",s.pages||b.pages||"","min=1 max=20000")}
+ ${field("st","Inicio","date",s.started||"")}${field("en","Término","date",s.finished||"")}
+ ${field("ra","Estrellas (0,5 a 5)","number",s.rating||"","min=0.5 max=5 step=0.5")}
+ <label><input type="checkbox" id="fa" ${s.favorite?"checked":""}> Favorito</label>
+ <label>Reseña (visible si tu perfil es público)<textarea id="rv" rows="3" maxlength="3000">${esc(s.review)}</textarea></label>
+ <label>Diario privado (solo tú)<textarea id="no" rows="4" maxlength="5000">${esc(note?.body)}</textarea></label>
+ <button class="go">Guardar</button></form><button id="del">Quitar de mi biblioteca</button>`;
+ $("f").onsubmit=run(async()=>{const status=$("s").value,finishedNow=status=="leido"&&s.status!="leido";
+  ok(await sb.from("shelves").update({status,page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating:+$("ra").value||null,favorite:$("fa").checked,review:$("rv").value}).eq("user_id",me.id).eq("book_id",b.id));
+  ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value}));
+  await library();if(finishedNow)v.insertAdjacentHTML("afterbegin",mascot("¡Terminaste una historia!","celebra"));else say("Guardado.")});
+ $("del").onclick=run(async()=>{if(!confirm("¿Quitar este libro y tu diario sobre él?"))return;ok(await sb.from("shelves").delete().eq("user_id",me.id).eq("book_id",b.id));await library()});
+}
+function profile(){nav("profile");
+ v.innerHTML=`<h1>@${esc(prof.username)}</h1><form id="f">${field("name","Nombre","text",prof.name,"maxlength=60")}${field("bio","Biografía","text",prof.bio,"maxlength=300")}${field("country","País","text",prof.country)}${field("city","Ciudad (opcional)","text",prof.city)}${field("genres","Géneros favoritos","text",prof.genres)}${field("goal","Meta anual","number",prof.goal,"min=1 max=1000")}
+ <label><input type="checkbox" id="pub" ${prof.is_public?"checked":""}> Perfil público</label><button class="go">Guardar</button></form><button id="out">Cerrar sesión</button><button id="kill">Eliminar mi cuenta</button>`;
+ $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city","genres"].map(k=>[k,$(k).value.trim()]));p.goal=+$("goal").value||12;p.is_public=$("pub").checked;
+  prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());say("Perfil guardado.")});
+ $("out").onclick=run(async()=>{ok(await sb.auth.signOut())});
+ $("kill").onclick=run(async()=>{if(prompt("Se borrará todo. Escribe ELIMINAR")!="ELIMINAR")return;ok(await sb.rpc("delete_me"));await sb.auth.signOut({scope:"local"})});
+}
+let recovering=false;
+sb.auth.onAuthStateChange((event,session)=>setTimeout(run(async()=>{
+ if(event=="PASSWORD_RECOVERY"){recovering=true;me=session.user;prof=ok(await sb.from("profiles").select("*").eq("id",me.id).single());return newPassword()}
+ if(!session){me=null;recovering=false;return auth()}
+ if(me?.id==session.user.id||recovering)return;
+ me=session.user;prof=ok(await sb.from("profiles").select("*").eq("id",me.id).single());await home();
+}),0));
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
