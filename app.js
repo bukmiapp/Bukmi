@@ -220,7 +220,7 @@ async function shareCard(b,rating){
  return new File([blob],"bukmi-recomendacion.png",{type:"image/png"});
 }
 function shareBtn(btn,filePromise,msg){filePromise.then(file=>{btn.disabled=false;btn.textContent="Compartir imagen";
-  btn.onclick=async()=>{if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],text:msg})}catch(e){if(e.name!="AbortError")say("No se pudo compartir.")}}
+  btn.onclick=async()=>{if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){if(e.name!="AbortError")say("No se pudo compartir.")}}
    else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}}})
  .catch(()=>{btn.textContent="Imagen no disponible"})}
 const coverImg=b=>{const src=coverSrc(b);return src?loadImg(src+(src.includes("?")?"&":"?")+"cb=1",true):Promise.resolve(null)};
