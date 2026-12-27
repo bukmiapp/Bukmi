@@ -47,7 +47,9 @@ function newPassword(){
  $("f").onsubmit=run(async()=>{ok(await sb.auth.updateUser({password:$("p").value}));await home();say("Contraseña actualizada.")});
 }
 const tabs={home:"Inicio",search:"Buscar",library:"Biblioteca",profile:"Perfil"};
-function nav(k){$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).map(([i,n])=>`<button data-k="${i}" class="${i==k?"on":""}">${n}</button>`).join("");
+const ICON={home:'<path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/>',
+ library:'<path d="M4 4h4v16H4zM8 6h4v14H8zM13.5 6.5l3.8-1 3.7 14-3.8 1zM3 20h18"/>',profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'};
+function nav(k){$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).map(([i,n])=>`<button data-k="${i}" class="${i==k?"on":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]}</svg>${n}</button>`).join("");
  $("nav").querySelectorAll("button").forEach(b=>b.onclick=run(()=>({home,search,library,profile})[b.dataset.k]()))}
 const mine=async()=>ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id));
 const pct=s=>{const t=s.pages||s.books.pages;return t?Math.min(100,Math.round(100*s.page/t)):0};
