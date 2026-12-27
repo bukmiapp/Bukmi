@@ -1,6 +1,7 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import {SUPABASE_URL,SUPABASE_KEY} from "./config.js";
 import {summary,yearCard,typeCard,lookupGenre} from "./resumen.js";
+import * as juegos from "./juegos.js";
 const $=i=>document.getElementById(i), v=$("v");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const say=t=>{$("msg").textContent=t;if(t)scrollTo(0,0)};
@@ -69,15 +70,17 @@ async function home(){nav("home");const all=await mine();
  v.innerHTML=`<header class="top">${pic||'<img src="mascota.png" alt="" width="58">'}<div><small>${hi},</small><h1>${esc(prof.name||prof.username)}</h1></div></header>
  <section class="goal"><div class="ring" style="--q:${q}%"><span><b>${n}</b>de ${Number(prof.goal)}</span></div><div><b>Tu meta ${y}</b><p>${n>=prof.goal?"¡La cumpliste! 🎉":`Te faltan ${prof.goal-n} ${prof.goal-n==1?"libro":"libros"}`}</p></div><img src="${n>=prof.goal?"celebra":"mascota"}.png" alt=""></section>
  <button class="wrapped" data-go="wrapped">✨ Mi año lector ${y}<small>Tu resumen y personalidad, para compartir</small></button>
+ ${gameButtons}
  <h2>Estás leyendo</h2><div id="l">${now.map(s=>`<button class="card book now" data-i="${key(s)}">${cover(s.books)}<div style="flex:1"><b>${esc(s.books.title)}</b><br><small>${esc(s.books.author)}</small><progress max="100" value="${pct(s)}"></progress><small>${pct(s)}% · Toca para actualizar</small></div></button>`).join("")}</div>
  ${now.length?"":'<section class="card center"><img src="duerme.png" alt="" width="110"><p>No estás leyendo nada todavía.</p><button class="go" data-go="search">Buscar mi próximo libro</button></section>'}
  <div class="tiles">${[[read.length,"leídos","📚"],[want.length,"por leer","🔖"],[all.filter(s=>s.favorite).length,"favoritos","♥"]].map(([c,t,e])=>`<button data-go="library"><span>${e}</span><b>${c}</b><small>${t}</small></button>`).join("")}</div>
  ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}
  <button class="go" data-go="search">+ Agregar un libro</button>`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
- v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped})[b.dataset.go]()))}
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({search,library,wrapped,shelves,battle})[b.dataset.go]()))}
 async function library(f="todos"){nav("library");const all=await mine();
- v.innerHTML=`<h1>Mi biblioteca</h1><select id="f">${Object.entries({todos:"Todos",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
+ v.innerHTML=`<h1>Mi biblioteca</h1>${gameButtons}<select id="f">${Object.entries({todos:"Todos",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
+ v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({shelves,battle})[b.dataset.go]()));
  $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||s.status==f))}
 const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\(.*?\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
 const pagesOk=n=>n>0&&n<=20000?Math.round(n):null;
@@ -169,6 +172,10 @@ async function wrapped(year){nav("home");const all=await mine(),now=new Date().g
  [["1",0],["2",1]].forEach(([n,i])=>{const btn=$("s"+n);if(!btn)return;const file=files.then(f=>f[i]);shareBtn(btn,file,msg);
   file.then(f=>{const img=$("p"+n);if(img){img.src=URL.createObjectURL(f);img.hidden=false}}).catch(()=>{})});
 }
+async function game(name){nav("library");const all=await mine();
+ juegos[name]({v,esc,cover,all,shareBtn,loadImg,coverImg,open:s=>run(()=>detail(s))()})}
+const shelves=()=>game("library"), battle=()=>game("battle");
+const gameButtons='<div class="row games"><button data-go="shelves">📚 Mi librería</button><button data-go="battle">⚔️ Batalla de libros</button></div>';
 async function detail(s){nav("library");const b=s.books;
  const st=ok(await sb.rpc("book_stats",{b:b.id}))[0];
  const gen=(await ratings([b]))[b.work_key];
