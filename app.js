@@ -105,20 +105,27 @@ async function detail(s){nav("library");const b=s.books;
  const st=ok(await sb.rpc("book_stats",{b:b.id}))[0];
  const gen=(await ratings([b]))[b.work_key];
  const note=ok(await sb.from("notes").select("body").eq("user_id",me.id).eq("book_id",b.id).maybeSingle());
- v.innerHTML=`<div class="card book">${cover(b)}<div><h2>${esc(b.title)}</h2>${esc(b.author)}</div></div>
- <div class="card">En Bukmi: ${st.reading} leyendo · ${st.finished} lo leyeron · ${st.wanted} quieren leerlo</div>
- <div class="card"><b>${gen?general(gen):"Todavía sin calificaciones. ¡Pon la primera!"}</b></div>
- <form id="f"><label>Estado<select id="s">${Object.entries(EST).map(([k,n])=>`<option value="${k}" ${k==s.status?"selected":""}>${n}</option>`).join("")}</select></label>
- ${field("pg","Página actual","number",s.page,"min=0")}${field("tp","Páginas totales","number",s.pages||b.pages||"","min=1 max=20000")}
- ${field("st","Inicio","date",s.started||"")}${field("en","Término","date",s.finished||"")}
- ${field("ra","Estrellas (0,5 a 5, por ejemplo 4,2)","text",s.rating?String(s.rating).replace(".",","):"",'inputmode="decimal" maxlength=3')}
- <label><input type="checkbox" id="fa" ${s.favorite?"checked":""}> Favorito</label>
- <label>Reseña (visible si tu perfil es público)<textarea id="rv" rows="3" maxlength="3000">${esc(s.review)}</textarea></label>
- <label>Diario privado (solo tú)<textarea id="no" rows="4" maxlength="5000">${esc(note?.body)}</textarea></label>
- <button class="go">Guardar</button></form><button id="del">Quitar de mi biblioteca</button>`;
- $("f").onsubmit=run(async()=>{const stars=$("ra").value.trim().replace(",","."),rating=stars?Number(stars):null;
-  if(stars&&!(/^\d(\.\d)?$/.test(stars)&&rating>=0.5&&rating<=5))return say("Las estrellas van de 0,5 a 5, con un decimal. Por ejemplo 4,2.");
-  const status=$("s").value,finishedNow=status=="leido"&&s.status!="leido";
+ const svg=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+ const ST={quiero:'<path d="M6 3h12v18l-6-4-6 4z"/>',leyendo:'<path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zv14"/>',leido:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',abandonado:'<path d="M9 6v12M15 6v12"/>'};
+ const note0=Number(s.rating)||0;
+ v.innerHTML=`<div class="hero">${cover(b)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p><p class="gen">${gen?general(gen):"Todavía sin calificaciones. ¡Pon la primera!"}</p></div>
+ <div class="tiles">${[[ST.leyendo,st.reading,"leyendo"],[ST.leido,st.finished,"lo leyeron"],[ST.quiero,st.wanted,"lo quieren"]].map(([d,n,t])=>`<div>${svg(d)}<b>${Number(n)}</b><small>${t}</small></div>`).join("")}</div>
+ <form id="f">
+ <h3>¿En qué vas?</h3><div class="states">${Object.entries(EST).map(([k,n])=>`<label><input type="radio" name="s" value="${k}" ${k==s.status?"checked":""}><span>${svg(ST[k])}${n}</span></label>`).join("")}</div>
+ <section class="card" id="sec-pg"><h3>Tu avance</h3><progress id="bar" max="100" value="0"></progress><p id="pct" class="center"></p><div class="row">${field("pg","Página actual","number",s.page||"",'min=0 inputmode="numeric"')}${field("tp","Páginas totales","number",s.pages||b.pages||"",'min=1 max=20000 inputmode="numeric"')}</div></section>
+ <section class="card center" id="sec-ra"><h3>Tu nota</h3><div class="stars" aria-hidden="true">★★★★★<i id="fill">★★★★★</i></div><p id="num"></p><input id="ra" type="range" min="0" max="5" step="0.1" value="${note0}" aria-label="Tu nota de 0,5 a 5 estrellas"></section>
+ <section class="card" id="sec-dt"><h3>Fechas</h3><div class="row">${field("st","Inicio","date",s.started||"")}${field("en","Término","date",s.finished||"")}</div></section>
+ <label class="fav"><input type="checkbox" id="fa" ${s.favorite?"checked":""}><span></span></label>
+ <section class="card"><h3>Reseña</h3><textarea id="rv" rows="3" maxlength="3000" placeholder="¿Qué te pareció?" aria-label="Reseña">${esc(s.review)}</textarea><small>La ven otras personas si tu perfil es público.</small></section>
+ <section class="card"><h3>🔒 Mi diario</h3><textarea id="no" rows="4" maxlength="5000" placeholder="Frases, emociones, recuerdos…" aria-label="Diario privado">${esc(note?.body)}</textarea><small>Solo tú lo ves en la app.</small></section>
+ <button class="go">Guardar</button></form><button id="del" class="quiet">Quitar de mi biblioteca</button>`;
+ const paint=()=>{const k=v.querySelector("[name=s]:checked").value;
+  $("sec-pg").hidden=k!="leyendo"&&k!="abandonado";$("sec-ra").hidden=k=="quiero";$("sec-dt").hidden=k=="quiero";
+  const t=+$("tp").value,q=t?Math.min(100,Math.round(100*(+$("pg").value||0)/t)):0;$("bar").value=q;$("pct").textContent=t?q+"% leído":"Escribe las páginas totales para ver tu avance";
+  let n=+$("ra").value;if(n>0&&n<.5)$("ra").value=n=.5;$("fill").style.width=n*20+"%";$("num").textContent=n?n.toFixed(1).replace(".",",")+" de 5":"Desliza para poner tu nota"};
+ $("f").oninput=$("f").onchange=paint;paint();
+ $("f").onsubmit=run(async()=>{const rating=+$("ra").value||null;
+  const status=v.querySelector("[name=s]:checked").value,finishedNow=status=="leido"&&s.status!="leido";
   ok(await sb.from("shelves").update({status,page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating,favorite:$("fa").checked,review:$("rv").value}).eq("user_id",me.id).eq("book_id",b.id));
   ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value}));
   await library();if(finishedNow)v.insertAdjacentHTML("afterbegin",mascot("¡Terminaste una historia!","celebra"));else say("Guardado.")});

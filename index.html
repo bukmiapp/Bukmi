@@ -28,6 +28,23 @@ nav button.on{color:var(--acc);background:var(--soft);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips input{position:absolute;opacity:0;width:1px}
 .chips span{display:block;padding:8px 14px;border-radius:99px;border:1px solid var(--acc);background:var(--card)}
 .chips input:checked+span{background:var(--acc);color:var(--on);font-weight:700}.chips input:focus-visible+span{outline:2px solid #EAAE92}
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;min-height:50px;display:block}
+[hidden]{display:none!important}
+.center{text-align:center}h3{margin:6px 0 8px;font-size:17px}
+.hero{text-align:center}.hero img,.hero .nocover{display:block;width:150px;height:226px;margin:auto;object-fit:cover;border-radius:12px;box-shadow:0 10px 24px #0004}
+.hero h2{margin:14px 0 2px}.hero p{margin:4px 0}.gen{font-weight:700;color:var(--acc)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.tiles div{background:var(--soft);border-radius:16px;padding:10px;text-align:center}.tiles b{display:block;font-size:20px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.states{display:grid;grid-template-columns:1fr 1fr;gap:8px}.states input,.fav input{position:absolute;opacity:0;width:1px}
+.states span{display:flex;gap:8px;align-items:center;justify-content:center;padding:14px 6px;border-radius:16px;border:1px solid var(--acc);background:var(--card)}
+.states input:checked+span{background:var(--acc);color:var(--on);font-weight:700}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row label{min-width:0}
+.stars{position:relative;display:inline-block;font-size:46px;line-height:1.1;color:#8886;white-space:nowrap}.stars i{position:absolute;left:0;top:0;overflow:hidden;font-style:normal;color:#EAAE92;width:0}
+input[type=range]{padding:0;border:0;background:none;accent-color:#EAAE92;height:36px}
+.fav{display:block;text-align:center}.fav span{display:inline-block;padding:10px 22px;border-radius:99px;border:1px solid #EAAE92}
+.fav span::before{content:"♡ Marcar como favorito"}.fav input:checked+span{background:#EAAE92;color:#202829;font-weight:700}.fav input:checked+span::before{content:"♥ Es favorito"}
+.states input:focus-visible+span,.fav input:focus-visible+span{outline:2px solid #EAAE92}
+textarea{resize:vertical}button.quiet{border:0;background:none;text-decoration:underline;font-size:14px}
 </style></head><body>
 <main><p id="msg" role="status"></p><div id="v">Cargando…</div></main><nav id="nav" hidden></nav>
 <script type="module" src="app.js"></script></body></html>
