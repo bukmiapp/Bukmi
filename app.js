@@ -39,7 +39,7 @@ const ok=({data,error})=>{if(error)throw error;return data};
 const run=f=>async e=>{e?.preventDefault?.();say("");try{await f()}catch(x){say("Error: "+(x.message||"inténtalo de nuevo"))}};
 
 function auth(mode="in"){
- $("nav").hidden=true;
+ $("nav").hidden=true;$("goback").hidden=true;
  const up=mode=="up", rec=mode=="rec";
  v.innerHTML=`<div class="brand"><img src="logo.png" alt="Bukmi"><p>Una vida. Miles de historias.</p></div>${GOOGLE&&!rec?'<button id="g">Continuar con Google</button><p class="center">o con tu correo</p>':""}<form id="f">
  ${up?field("n","Nombre o apodo","text","","required maxlength=60")+field("u","Usuario (sin @)","text","",'required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none"')+field("c","País","text","Chile"):""}
@@ -60,14 +60,14 @@ function auth(mode="in"){
  });
 }
 function newPassword(){
- $("nav").hidden=true;
+ $("nav").hidden=true;$("goback").hidden=true;
  v.innerHTML=`<h2>Nueva contraseña</h2><form id="f">${field("p","Contraseña (mínimo 8)","password","","required minlength=8")}<button class="go">Guardar</button></form>`;
  $("f").onsubmit=run(async()=>{ok(await sb.auth.updateUser({password:$("p").value}));await home();say("Contraseña actualizada.")});
 }
 const tabs={home:"Inicio",search:"Buscar",library:"Biblioteca",profile:"Perfil"};
 const ICON={home:'<path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/>',
  library:'<path d="M4 4h4v16H4zM8 6h4v14H8zM13.5 6.5l3.8-1 3.7 14-3.8 1zM3 20h18"/>',profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'};
-function nav(k){$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).map(([i,n])=>`<button data-k="${i}" class="${i==k?"on":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]}</svg>${n}</button>`).join("");
+function nav(k){$("goback").hidden=true;$("nav").hidden=false;$("nav").innerHTML=Object.entries(tabs).map(([i,n])=>`<button data-k="${i}" class="${i==k?"on":""}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[i]}</svg>${n}</button>`).join("");
  $("nav").querySelectorAll("button").forEach(b=>b.onclick=run(()=>({home,search,library,profile})[b.dataset.k]()))}
 const ratings=async books=>{if(!books.length)return{};const {data}=await sb.rpc("book_ratings",{keys:books.map(b=>b.work_key)});
  return Object.fromEntries((data||[]).map(r=>[r.work_key,r]))};
@@ -78,7 +78,7 @@ async function list(rows){const gen=await ratings(rows.map(s=>s.books));const bo
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
  v.querySelectorAll("[data-h]").forEach(b=>b.onclick=run(async()=>{const s=rows[b.dataset.h],favorite=!s.favorite;b.disabled=true;
   try{ok(await sb.from("shelves").update({favorite}).eq("user_id",me.id).eq("book_id",s.books.id));s.favorite=favorite;b.textContent=favorite?"♥":"♡";b.setAttribute("aria-pressed",favorite)}finally{b.disabled=false}}))}
-async function home(){nav("home");const all=await mine();
+async function home(){nav("home");last=home;const all=await mine();
  const by=k=>all.filter(s=>s.status==k),now=by("leyendo"),read=by("leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||""))),want=by("quiero");
  const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal)),h=new Date().getHours();
  const hi=h<6||h>=20?"Buenas noches":h<12?"Buenos días":"Buenas tardes",pic=await face(58),rows=[];
@@ -111,7 +111,7 @@ async function wishCard(title,books){const [logo,pics]=await Promise.all([loadIm
   if(logo){const h=220,w=h*logo.width/logo.height;x.drawImage(logo,540-w/2,1660,w,h)}
   return new Promise((ok,no)=>{try{c.toBlob(b=>b?ok(new File([b],"bukmi-lista-de-deseos.png",{type:"image/png"})):no(),"image/png")}catch(e){no(e)}})};
  return make(true).catch(()=>make(false))}
-async function wishlist(){nav("library");const want=(await mine()).filter(s=>s.status=="quiero").map(s=>s.books);
+async function wishlist(){nav("library");back();const want=(await mine()).filter(s=>s.status=="quiero").map(s=>s.books);
  if(!want.length){v.innerHTML=`<h1>🎁 Mi lista de deseos</h1>${mascot("Agrega libros como «Quiero leer» y aquí armas tu lista.","duerme")}<button class="go" id="add">Buscar libros</button>`;$("add").onclick=run(search);return}
  v.innerHTML=`<h1>🎁 Mi lista de deseos</h1><p>Elige los libros que te gustaría recibir.</p>${field("wt","Título","text","Mi lista de deseos","maxlength=40")}
  ${want.map((b,i)=>`<label class="card wish">${cover(b)}<div><b>${esc(b.title)}</b><br><small>${esc(b.author)}</small></div><input type="checkbox" data-w="${i}" checked></label>`).join("")}
@@ -125,7 +125,7 @@ async function wishlist(){nav("library");const want=(await mine()).filter(s=>s.s
  v.querySelectorAll("[data-w]").forEach(x=>x.onchange=update);$("wt").oninput=update;update();
 }
 const wishButton='<button class="wishbtn" data-go="wishlist">🎁 Mi lista de deseos</button>';
-async function library(f="todos"){nav("library");const all=await mine();
+async function library(f="todos"){nav("library");last=library;const all=await mine();
  v.innerHTML=`<h1>Mi biblioteca</h1>${gameButtons}${wishButton}<select id="f">${Object.entries({todos:"Todos",favoritos:"♥ Me encantaron",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({shelves,battle,wishlist})[b.dataset.go]()));
  $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||(f=="favoritos"?s.favorite:s.status==f)))}
@@ -147,7 +147,7 @@ async function byAuthor(name){
    book("a:"+i.trackId,i.trackName,i.artistName,{cover_url:i.artworkUrl100?.replace("100x100","300x300")||null,date:i.releaseDate||""}));if(got.length)return got}catch{}
  return ((await getJson("https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&langRestrict=es&q="+encodeURIComponent(`inauthor:"${name}"`))).items||[]).map(({id,volumeInfo:i})=>
   book("g:"+id,i.title,i.authors?.[0],{cover_url:i.imageLinks?.thumbnail?.replace(/^http:/,"https:")||null,date:i.publishedDate||""}))}
-async function forYou(){nav("home");const all=await mine(),score=new Map();
+async function forYou(){nav("home");back();const all=await mine(),score=new Map();
  for(const s of all){const name=s.books.author;if(!norm(name)||s.status=="quiero")continue;const r=Number(s.rating)||0;
   const points=s.favorite?3:r>=4?2:(r&&r<3)||s.status=="abandonado"?-2:1;score.set(name,(score.get(name)||0)+points)}
  const authors=[...score].filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,4).map(a=>a[0]);
@@ -171,7 +171,7 @@ async function findBooks(q){
  const hit=b=>norm(b.title).includes(norm(q))?0:1;
  return [...seen.values()].sort((a,b)=>hit(a)-hit(b)).slice(0,25);
 }
-function search(){nav("search");
+function search(){nav("search");last=search;
  v.innerHTML=`<h1>Buscar libros</h1><form id="f">${field("q","Título, autor o ISBN","search","","required")}<button class="go">Buscar</button></form><div id="r"></div>
  <h2>¿No aparece?</h2><form id="m">${field("t","Título","text","","required maxlength=300")}${field("au","Autor")}<button>Agregar a mano</button></form><p><small>Catálogos: Google Books, Apple Books y Open Library.</small></p>`;
  $("m").onsubmit=run(()=>add({work_key:"manual:"+crypto.randomUUID(),title:$("t").value.trim(),author:$("au").value.trim()}));
@@ -210,7 +210,7 @@ function shareBtn(btn,filePromise,msg){filePromise.then(file=>{btn.disabled=fals
    else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}}})
  .catch(()=>{btn.textContent="Imagen no disponible"})}
 const coverImg=b=>{const src=coverSrc(b);return src?loadImg(src+(src.includes("?")?"&":"?")+"cb=1",true):Promise.resolve(null)};
-async function wrapped(year){nav("home");const all=await mine(),now=new Date().getFullYear();
+async function wrapped(year){nav("home");back();const all=await mine(),now=new Date().getFullYear();
  const years=[...new Set([String(now),...all.filter(s=>s.status=="leido"&&s.finished).map(s=>s.finished.slice(0,4))])].sort().reverse();
  year=year||String(now);
  const missing=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year)&&!s.genre).slice(0,20);
@@ -240,11 +240,11 @@ async function wrapped(year){nav("home");const all=await mine(),now=new Date().g
  [["1",0],["2",1]].forEach(([n,i])=>{const btn=$("s"+n);if(!btn)return;const file=files.then(f=>f[i]);shareBtn(btn,file,msg);
   file.then(f=>{const img=$("p"+n);if(img){img.src=URL.createObjectURL(f);img.hidden=false}}).catch(()=>{})});
 }
-async function game(name){nav("library");const all=await mine();
+async function game(name){nav("library");back();const all=await mine();
  juegos[name]({v,esc,cover,all,shareBtn,loadImg,coverImg,open:s=>run(()=>detail(s))()})}
 const shelves=()=>game("library"), battle=()=>game("battle");
 const gameButtons='<div class="row games"><button data-go="shelves">📚 Mi librería</button><button data-go="battle">⚔️ Batalla de libros</button></div>';
-async function detail(s){nav("library");const b=s.books;
+async function detail(s){nav("library");back();const b=s.books;
  const st=ok(await sb.rpc("book_stats",{b:b.id}))[0];
  const gen=(await ratings([b]))[b.work_key];
  const note=ok(await sb.from("notes").select("body").eq("user_id",me.id).eq("book_id",b.id).maybeSingle());
@@ -278,7 +278,7 @@ async function detail(s){nav("library");const b=s.books;
   await library();if(finishedNow)v.insertAdjacentHTML("afterbegin",mascot("¡Terminaste una historia!","celebra"));else say("Guardado.")});
  $("del").onclick=run(async()=>{if(!confirm("¿Quitar este libro y tu diario sobre él?"))return;ok(await sb.from("shelves").delete().eq("user_id",me.id).eq("book_id",b.id));await library()});
 }
-async function profile(){nav("profile");const [all,pic]=await Promise.all([mine(),face(120)]);
+async function profile(){nav("profile");last=profile;const [all,pic]=await Promise.all([mine(),face(120)]);
  const year=String(new Date().getFullYear()),d=summary(all,year),read=all.filter(s=>s.status=="leido"),rated=read.filter(s=>s.rating);
  const average=rated.length?(rated.reduce((a,s)=>a+Number(s.rating),0)/rated.length).toFixed(1).replace(".",","):"–";
  const loved=all.filter(s=>s.favorite||Number(s.rating)>=4.5).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,10);
@@ -312,6 +312,9 @@ function editProfile(){
  $("kill").onclick=run(async()=>{if(prompt("Se borrará todo. Escribe ELIMINAR")!="ELIMINAR")return;if(prof.avatar)ok(await sb.storage.from("avatars").remove([prof.avatar]));ok(await sb.rpc("delete_me"));await sb.auth.signOut({scope:"local"})});
 }
 let recovering=false;
+let last=home;
+const back=()=>{$("goback").hidden=false};
+$("goback").onclick=run(()=>{scrollTo(0,0);return last()});
 // Saludo al entrar: se va solo, o al tocarlo.
 function hello(){const o=document.createElement("button");o.className="hello";
  o.innerHTML=`<img src="mascota.png" alt=""><b>¡Hola, ${esc((prof.name||prof.username).split(" ")[0])}! 👋</b><span>¿Qué historia vivimos hoy?</span>`;

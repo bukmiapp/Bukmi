@@ -84,6 +84,8 @@ textarea{resize:vertical}button.quiet{border:0;background:none;text-decoration:u
 .hi-top{display:flex;justify-content:space-between;align-items:center}.hi .chip{background:#fff5;border-radius:99px;padding:6px 14px;font-size:13px}.hi .chip::first-letter{text-transform:uppercase}.hi .chip{display:inline-block}.hi.night .chip{background:#fff2}
 .hi .face img{width:58px!important;height:58px!important;border-radius:50%;object-fit:cover;border:3px solid #fff!important;background:#E4F0F1;display:block}
 .hi p{margin:14px 0 0;font-size:18px;opacity:.85}.hi h1{margin:0 0 6px;font-size:52px;line-height:1.05}.hi small{font-size:15px;opacity:.85}
+#goback{display:block;width:auto;margin:10px 0 0 max(16px,calc(50% - 300px));padding:8px 16px;border:0;border-radius:99px;background:var(--soft);color:var(--ink);font-weight:700}#goback[hidden]{display:none}
 </style></head><body>
+<button id="goback" aria-label="Volver atrás" hidden>← Volver</button>
 <main><p id="msg" role="status"></p><div id="v">Cargando…</div></main><nav id="nav" hidden></nav>
 <script type="module" src="app.js"></script></body></html>
