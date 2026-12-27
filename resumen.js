@@ -8,8 +8,9 @@ const TYPES=[
  T("Viaje sin boleto de vuelta","⏳",["Histórica"],"#7A5230","Vives un poco en otro siglo.","Soltar datos históricos en la sobremesa","Las cartas escritas a mano","En 1800 esto no pasaba."),
  T("Cerebro con hambre","🧠",["Biografía","No ficción","Autoayuda"],"#1F5C45","Lees para entender la vida, y de paso a ti.","Empezar hábitos nuevos","Subrayar casi todo","Leí en un libro que…"),
  T("Alma vieja","🕯️",["Clásicos","Poesía"],"#4A4A3A","Las buenas palabras no pasan de moda.","Encontrar belleza en una sola frase","El olor a libro antiguo","Ya no se escribe así."),
- T("Adicto al drama ajeno","🎭",["Novela"],"#176F76","Vives las historias como si fueran tu propia copucha.","Encariñarte en diez páginas","Los personajes que toman pésimas decisiones","¿Pero cómo se le ocurre hacer eso?"),
+ T("Adicto al drama ajeno","🎭",["Novela"],"#176F76","Vives cada historia como si les pasara a tus amigos.","Encariñarte en diez páginas","Los personajes que toman pésimas decisiones","¿Pero cómo se le ocurre hacer eso?"),
  T("Protagonista eterno","⚡",["Juvenil","Cómic y manga"],"#1F6FA8","Lees con toda la intensidad.","Maratonear sagas completas","Elegir bando y defenderlo","Ese personaje es mío.")];
+const FEELINGS=T("Puro sentimiento","🥹",[],"#B4436C","Lees para sentir: te enamoras, lloras y los personajes se quedan contigo por días.","Ponerte en el lugar de cualquiera","Las historias de amor que duelen un poquito","Estoy bien, solo se me metió un capítulo en el ojo.");
 const EXPLORER=T("Picaflor literario","🐦",[],"#A8512F","No te casas con ningún género: pruebas de todo.","Tener tema con cualquiera","La estantería de novedades","¿Y esto de qué se tratará?");
 // Si ningún catálogo sabe el género, la personalidad sale de cuánto lee.
 const BY_COUNT=[[12,T("Devoralibros","🔥",[],"#A8512F","Los libros no te duran nada.","Leer en cualquier parte","La pila de pendientes","¿Cuál sigue?")],
@@ -20,11 +21,11 @@ export function guessGenre(labels){const t=labels.join(" · ").normalize("NFD").
 export async function lookupGenre(title,author){
  const name=String(title).replace(/\(.*?\)/g,"").split(":")[0].trim(), q=encodeURIComponent(name+" "+author);
  const get=async u=>(await fetch(u,{signal:AbortSignal.timeout?.(7000)})).json();
- const got=await Promise.allSettled([
-  get("https://itunes.apple.com/search?media=ebook&country=cl&limit=3&term="+q).then(r=>r.results.flatMap(x=>x.genres||[]).filter(g=>g!="Libros")),
-  get("https://www.googleapis.com/books/v1/volumes?maxResults=3&q="+q).then(r=>(r.items||[]).flatMap(x=>x.volumeInfo.categories||[])),
-  get("https://openlibrary.org/search.json?limit=2&fields=subject&q="+q).then(r=>r.docs.flatMap(d=>(d.subject||[]).slice(0,25)))]);
- return guessGenre(got.flatMap(g=>g.value||[]));
+ // La etiqueta de Apple es la más confiable; las materias de Open Library meten ruido y no se usan.
+ const apple=await get("https://itunes.apple.com/search?media=ebook&country=cl&limit=3&term="+q).then(r=>guessGenre(r.results[0]?.genres?.filter(g=>g!="Libros")||[])).catch(()=>"");
+ if(apple&&apple!="Novela")return apple;
+ const google=await get("https://www.googleapis.com/books/v1/volumes?maxResults=1&q="+q).then(r=>guessGenre(r.items?.[0]?.volumeInfo.categories||[])).catch(()=>"");
+ return google&&google!="Novela"?google:apple||google;
 }
 
 export function summary(all,year){
@@ -33,8 +34,16 @@ export function summary(all,year){
  const count=list=>Object.entries(list.reduce((o,k)=>(k&&(o[k]=(o[k]||0)+1),o),{})).sort((a,b)=>b[1]-a[1]);
  const genres=count(read.map(s=>s.genre)), tagged=genres.reduce((t,g)=>t+g[1],0);
  let type=null;
- if(tagged){const scores=TYPES.map(t=>[t,genres.filter(g=>t.genres.includes(g[0])).reduce((n,g)=>n+g[1],0)]).sort((a,b)=>b[1]-a[1]);
-  type=genres.length>=3&&scores[0][1]/tagged<0.4?EXPLORER:scores[0][0]}
+ if(tagged){const n=g=>genres.find(x=>x[0]==g)?.[1]||0, byName=name=>TYPES.find(t=>t.name==name);
+  const love=n("Romance"),heart=love+n("Novela")+n("Juvenil");
+  const [g,top]=genres.find(x=>x[0]!="Novela")||["",0];
+  // Novelas y romance juntos pesan más que cualquier otro género suelto.
+  if(love/tagged>=0.6)type=byName("Corazón sin remedio");
+  else if(love&&heart/tagged>=0.5)type=FEELINGS;
+  else if(top/tagged>=0.4)type=TYPES.find(t=>t.genres.includes(g));
+  else if(n("Novela")/tagged>=0.4)type=byName("Adicto al drama ajeno");
+  else if(genres.length>=4&&genres[0][1]/tagged<0.35)type=EXPLORER;
+  else type=TYPES.find(t=>t.genres.includes(genres[0][0]))||EXPLORER}
  else if(read.length)type=BY_COUNT.find(c=>read.length>=c[0])[1];
  const mix=genres.slice(0,3).map(([g,n])=>[g,Math.round(100*n/tagged)]);
  const average=rated.length?rated.reduce((a,s)=>a+Number(s.rating),0)/rated.length:0;
