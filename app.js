@@ -55,13 +55,14 @@ const EMBEDDED=/Instagram|FBAN|FBAV|FB_IAB/i.test(navigator.userAgent);
 function auth(mode="in"){
  $("nav").hidden=true;$("goback").hidden=true;
  const up=mode=="up", rec=mode=="rec";
- v.innerHTML=`<div class="brand"><img src="logo.png" alt="Bukmi"><p>Una vida. Miles de historias.</p></div>${EMBEDDED?'<div class="panel" id="outside" role="status"><strong>Abre Bukmi en tu navegador 🧭</strong><p>Toca los tres puntitos <b>···</b> de arriba y elige <b>“Abrir en navegador externo”</b>. Así podrás entrar con Google e instalarla.</p></div>':""}${GOOGLE&&!rec&&!EMBEDDED?'<button id="g">Continuar con Google</button><p class="center">o con tu correo</p>':""}<form id="f">
+ v.innerHTML=`<div class="welcome"><img src="logo.png" alt="Bukmi"><p>Una vida. Miles de historias.</p></div>${EMBEDDED?'<div class="panel" id="outside" role="status"><strong>Abre Bukmi en tu navegador 🧭</strong><p>Toca los tres puntitos <b>···</b> de arriba y elige <b>“Abrir en navegador externo”</b>. Así podrás entrar con Google e instalarla.</p></div>':""}<div class="panel edit enter"><h2>${up?"Crea tu cuenta":rec?"Recupera tu clave":"Entra a tu diario"}</h2>${GOOGLE&&!rec&&!EMBEDDED?'<button id="g">Continuar con Google</button><p class="or">o con tu correo</p>':""}<form id="f">
  ${up?field("n","Nombre o apodo","text","","required maxlength=60")+field("u","Usuario (sin @)","text","",'required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none"')+field("c","País","text","Chile"):""}
  ${field("e","Correo","email","","required autocomplete=email")}
  ${rec?"":field("p","Contraseña (mínimo 8)","password","","required minlength=8")}
  ${up?'<label><input type="checkbox" required> Acepto la <a href="privacidad.html">política de privacidad</a></label>':""}
  <button class="go">${up?"Crear mi cuenta":rec?"Enviar enlace":"Entrar"}</button></form>
- <button id="a">${up||rec?"Ya tengo cuenta":"Crear cuenta"}</button>${mode=="in"?'<button id="r">Olvidé mi contraseña</button>':""}`;
+ ${mode=="in"?'<button id="r" class="link">Olvidé mi contraseña</button>':""}</div>
+ <p class="swap">${up||rec?"¿Ya tienes cuenta?":"¿Primera vez?"} <button id="a" class="link">${up||rec?"Entrar":"Crear cuenta"}</button></p>`;
  if($("g"))$("g").onclick=run(async()=>{ok(await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}}))});
  $("a").onclick=()=>auth(up||rec?"in":"up"); if($("r"))$("r").onclick=()=>auth("rec");
  $("f").onsubmit=run(async()=>{
@@ -75,7 +76,7 @@ function auth(mode="in"){
 }
 function newPassword(){
  $("nav").hidden=true;$("goback").hidden=true;
- v.innerHTML=`<h2>Nueva contraseña</h2><form id="f">${field("p","Contraseña (mínimo 8)","password","","required minlength=8")}<button class="go">Guardar</button></form>`;
+ v.innerHTML=`<div class="panel edit enter"><h2>Nueva contraseña</h2><form id="f">${field("p","Contraseña (mínimo 8)","password","","required minlength=8")}<button class="go">Guardar</button></form></div>`;
  $("f").onsubmit=run(async()=>{ok(await sb.auth.updateUser({password:$("p").value}));await home();say("Contraseña actualizada.")});
 }
 const tabs={home:"Inicio",search:"Buscar",library:"Biblioteca",profile:"Perfil"};
