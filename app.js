@@ -1,5 +1,5 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import {SUPABASE_URL,SUPABASE_KEY} from "./config.js";
+import {SUPABASE_URL,SUPABASE_KEY,GOOGLE} from "./config.js";
 import {summary,yearCard,typeCard,lookupGenre} from "./resumen.js";
 import * as juegos from "./juegos.js";
 const $=i=>document.getElementById(i), v=$("v");
@@ -41,13 +41,14 @@ const run=f=>async e=>{e?.preventDefault?.();say("");try{await f()}catch(x){say(
 function auth(mode="in"){
  $("nav").hidden=true;
  const up=mode=="up", rec=mode=="rec";
- v.innerHTML=`<div class="brand"><img src="logo.png" alt="Bukmi"><p>Una vida. Miles de historias.</p></div><form id="f">
+ v.innerHTML=`<div class="brand"><img src="logo.png" alt="Bukmi"><p>Una vida. Miles de historias.</p></div>${GOOGLE&&!rec?'<button id="g">Continuar con Google</button><p class="center">o con tu correo</p>':""}<form id="f">
  ${up?field("n","Nombre o apodo","text","","required maxlength=60")+field("u","Usuario (sin @)","text","",'required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none"')+field("c","País","text","Chile"):""}
  ${field("e","Correo","email","","required autocomplete=email")}
  ${rec?"":field("p","Contraseña (mínimo 8)","password","","required minlength=8")}
  ${up?'<label><input type="checkbox" required> Acepto la <a href="privacidad.html">política de privacidad</a></label>':""}
  <button class="go">${up?"Crear mi cuenta":rec?"Enviar enlace":"Entrar"}</button></form>
  <button id="a">${up||rec?"Ya tengo cuenta":"Crear cuenta"}</button>${mode=="in"?'<button id="r">Olvidé mi contraseña</button>':""}`;
+ if($("g"))$("g").onclick=run(async()=>{ok(await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}}))});
  $("a").onclick=()=>auth(up||rec?"in":"up"); if($("r"))$("r").onclick=()=>auth("rec");
  $("f").onsubmit=run(async()=>{
   const email=$("e").value.trim(), redirect=location.origin+location.pathname;
@@ -250,10 +251,11 @@ async function profile(){nav("profile");const [all,pic]=await Promise.all([mine(
    if(old)await sb.storage.from("avatars").remove([old]);await profile();say("Foto guardada.")},profile)});
 }
 function editProfile(){
- v.innerHTML=`<h1>Editar perfil</h1><form id="f">${field("name","Nombre","text",prof.name,"maxlength=60")}${field("bio","Biografía","text",prof.bio,"maxlength=300")}${field("country","País","text",prof.country)}${field("city","Ciudad (opcional)","text",prof.city)}<p>Géneros favoritos (toca los que te gustan)</p><div class="chips">${GENRES.map(g=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${g}</span></label>`).join("")}</div>${field("goal","Meta anual","number",prof.goal,"min=1 max=1000")}
+ v.innerHTML=`<h1>Editar perfil</h1><form id="f">${field("name","Nombre","text",prof.name,"maxlength=60")}${field("username","Usuario (sin @)","text",prof.username,'required pattern="[A-Za-z0-9_]{3,20}" autocapitalize="none"')}${field("bio","Biografía","text",prof.bio,"maxlength=300")}${field("country","País","text",prof.country)}${field("city","Ciudad (opcional)","text",prof.city)}<p>Géneros favoritos (toca los que te gustan)</p><div class="chips">${GENRES.map(g=>`<label><input type="checkbox" name="g" value="${g}" ${prof.genres.split(", ").includes(g)?"checked":""}><span>${g}</span></label>`).join("")}</div>${field("goal","Meta anual","number",prof.goal,"min=1 max=1000")}
  <label><input type="checkbox" id="pub" ${prof.is_public?"checked":""}> Perfil público</label><button class="go">Guardar</button></form><button id="back">Volver</button><button id="out">Cerrar sesión</button><button id="kill" class="quiet">Eliminar mi cuenta</button>`;
  scrollTo(0,0);$("back").onclick=run(profile);
  $("f").onsubmit=run(async()=>{const p=Object.fromEntries(["name","bio","country","city"].map(k=>[k,$(k).value.trim()]));p.genres=[...v.querySelectorAll("[name=g]:checked")].map(x=>x.value).join(", ");p.goal=+$("goal").value||12;p.is_public=$("pub").checked;
+  p.username=$("username").value.trim().toLowerCase();if(p.username!=prof.username&&!ok(await sb.rpc("username_free",{u:p.username})))return say("Ese nombre de usuario ya existe.");
   prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single());await profile();say("Perfil guardado.")});
  $("out").onclick=run(async()=>{ok(await sb.auth.signOut())});
  $("kill").onclick=run(async()=>{if(prompt("Se borrará todo. Escribe ELIMINAR")!="ELIMINAR")return;if(prof.avatar)ok(await sb.storage.from("avatars").remove([prof.avatar]));ok(await sb.rpc("delete_me"));await sb.auth.signOut({scope:"local"})});

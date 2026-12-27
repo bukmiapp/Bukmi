@@ -49,8 +49,8 @@ grant select,insert,update,delete on public.shelves,public.notes to authenticate
 create function public.new_user() returns trigger language plpgsql security definer set search_path='' as $$
 begin
  insert into public.profiles(id,username,name,country)
- values(new.id, lower(new.raw_user_meta_data->>'username'),
-  left(coalesce(new.raw_user_meta_data->>'name',''),60), left(coalesce(new.raw_user_meta_data->>'country',''),60));
+ values(new.id, coalesce(lower(new.raw_user_meta_data->>'username'), 'lector_'||substr(replace(new.id::text,'-',''),1,12)),
+  left(coalesce(new.raw_user_meta_data->>'name',new.raw_user_meta_data->>'full_name',''),60), left(coalesce(new.raw_user_meta_data->>'country',''),60));
  return new;
 end $$;
 create trigger on_new_user after insert on auth.users for each row execute function public.new_user();
