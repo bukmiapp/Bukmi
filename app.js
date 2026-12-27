@@ -19,7 +19,7 @@ async function countUp(work){const wall=v.querySelector(".wall");let done=false,
   wall.querySelector(".pc").textContent=p+"%";wall.querySelector("i").style.width=p+"%";
   wall.querySelector("small").textContent=p<35?"Contando tus libros…":p<70?"Buscando tu género favorito…":p<100?"Descubriendo tu personalidad…":"¡Listo! ✨"}
  await end;await new Promise(ok=>setTimeout(ok,450))}
-const coverSrc=b=>/^https:\/\/(books\.google\.com|[a-z0-9-]+\.mzstatic\.com)\//.test(b.cover_url||"")?b.cover_url:Number(b.cover_id)>0?`https://covers.openlibrary.org/b/id/${Number(b.cover_id)}-M.jpg`:"";
+const coverSrc=b=>/^https:\/\/((books\.google\.com|[a-z0-9-]+\.mzstatic\.com)\/|clobycotelopez\.cl\/cdn\/)/.test(b.cover_url||"")?b.cover_url:Number(b.cover_id)>0?`https://covers.openlibrary.org/b/id/${Number(b.cover_id)}-M.jpg`:"";
 const cover=b=>coverSrc(b)?`<img src="${esc(coverSrc(b))}" alt="">`:`<div class="nocover"></div>`;
 if(!SUPABASE_URL.startsWith("https://")){v.innerHTML=mascot("Falta conectar la base de datos. Sigue la guía y completa config.js.","duerme");throw 0}
 const sb=createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -169,7 +169,10 @@ const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLo
 const pagesOk=n=>n>0&&n<=20000?Math.round(n):null;
 const getJson=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout?.(8000)});if(!r.ok)throw new Error(r.status);return r.json()};
 const book=(work_key,title,author,extra)=>({work_key,title:String(title||"").slice(0,300),author:String(author||"").slice(0,200),...extra});
+// Libros que los catálogos no traen; se agregan a mano aquí, solo con títulos comprobados.
+const EXTRA=[["cote-1","Tú tampoco eras para mí","127-1-CLO-Tu-Tampoco-Eras-Para-Mi.jpg?v=1690475325"],["cote-2","Discúlpame, fue un error","128-1-CLO-Disculpame-Fue-Un-Error.jpg?v=1690474708"],["cote-3","Hasta que la muerte nos separe","130-1-CLO-Hasta-Que-La-Muerte-Nos-Separe.jpg?v=1690817483"],["cote-4","Explicit","172-1-CLO-Explicit.jpg?v=1757686965"],["cote-5","Separados","Mockup_Separados_2.png?v=1757686831"],["cote-6","La versión que inventaron de mí","42BE3835-BEA7-437B-BB17-BEB052DCF7AF.png?v=1793828862"]].map(([k,t,f])=>[k,t,"Cote López",`https://clobycotelopez.cl/cdn/shop/files/${f}&width=533`]);
 const sources=[
+ async(q,isbn)=>isbn?[]:EXTRA.filter(([,t,a])=>norm(t+" "+a).includes(norm(q))||norm(q).includes(norm(a))).map(([k,t,a,cover_url])=>book("bukmi:"+k,t,a,{cover_url})),
  async(q,isbn)=>((await getJson("https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&q="+encodeURIComponent(isbn?"isbn:"+isbn:q))).items||[]).map(({id,volumeInfo:i})=>
   book("g:"+id,i.title,i.authors?.[0],{pages:pagesOk(i.pageCount),cover_url:i.imageLinks?.thumbnail?.replace(/^http:/,"https:")||null})),
  async(q,isbn)=>isbn?[]:(await getJson("https://itunes.apple.com/search?media=ebook&country=cl&limit=15&term="+encodeURIComponent(q))).results.map(i=>
@@ -200,7 +203,7 @@ async function forYou(){nav("home");back();const all=await mine(),score=new Map(
 async function findBooks(q){
  const digits=q.replace(/[\s-]/g,""), isbn=/^(\d{13}|\d{9}[\dXx])$/.test(digits)?digits:"";
  const got=await Promise.allSettled(sources.map(f=>f(q,isbn)));
- if(got.every(g=>g.status=="rejected"))throw new Error("Los catálogos no respondieron");
+ if(got.slice(1).every(g=>g.status=="rejected")&&!got[0].value?.length)throw new Error("Los catálogos no respondieron");
  const seen=new Map();
  for(const b of got.flatMap(g=>g.value||[])){if(!b.title)continue;const k=norm(b.title)+"|"+norm(b.author),old=seen.get(k);
   if(!old||(!coverSrc(old)&&coverSrc(b)))seen.set(k,b)}
