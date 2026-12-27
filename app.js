@@ -183,7 +183,7 @@ async function forYou(){nav("home");back();const all=await mine(),score=new Map(
    .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,10);
   return list.length?`<h2>${esc(name)}</h2><div class="shelf">${list.map(({date,...b})=>`<button class="mini" data-r="${found.push(b)-1}">${coverSrc(b)?cover(b):`<div class="nocover">${esc(b.title)}</div>`}<small>${esc(b.title)}</small></button>`).join("")}</div>`:""}).join("");
  box.innerHTML=html?html+"<p><small>Toca un libro para verlo y guardarlo.</small></p>":got.every(g=>g.status=="rejected")?"<p>Los catálogos no respondieron. Inténtalo en un rato.</p>":"<p>No encontré libros nuevos de tus autoras por ahora.</p>";
- box.querySelectorAll("[data-r]").forEach(b=>b.onclick=run(()=>add(found[b.dataset.r])));
+ box.querySelectorAll("[data-r]").forEach(b=>b.onclick=run(()=>add(found[b.dataset.r],forYou)));
 }
 async function findBooks(q){
  const digits=q.replace(/[\s-]/g,""), isbn=/^(\d{13}|\d{9}[\dXx])$/.test(digits)?digits:"";
@@ -200,13 +200,13 @@ function search(again=""){nav("search");last=search;
  <div id="hints"></div><div id="r" class="grid" aria-live="polite"></div>
  <details class="card" id="manual"><summary>✍️ ¿No aparece? Agrégalo a mano</summary><form id="m">${field("t","Título","text","","required maxlength=300")}${field("au","Autor")}<button class="go">Agregar</button></form></details>
  <p class="center"><small>Catálogos: Google Books, Apple Books y Open Library.</small></p>`;
- $("m").onsubmit=run(()=>add({work_key:"manual:"+crypto.randomUUID(),title:$("t").value.trim(),author:$("au").value.trim()}));
+ $("m").onsubmit=run(()=>add({work_key:"manual:"+crypto.randomUUID(),title:$("t").value.trim(),author:$("au").value.trim()},null,true));
  const go=run(async()=>{const q=$("q").value.trim(),box=$("r");if(!q)return;$("q").blur();$("hints").hidden=true;
   box.innerHTML='<div class="skel"></div>'.repeat(4);let found,gen;
   try{found=await findBooks(q);gen=await ratings(found)}catch(e){box.innerHTML="";throw e}
   if(!box.isConnected||q!=$("q").value.trim())return;
   last=()=>search(q);
-  box.innerHTML=found.map((b,i)=>`<button class="hit" data-i="${i}">${coverSrc(b)?cover(b):`<div class="nocover">${esc(b.title)}</div>`}<b>${esc(b.title)}</b><small>${esc(b.author)}</small>${gen[b.work_key]?`<small>${general(gen[b.work_key])}</small>`:""}<span>+ Agregar</span></button>`).join("")||`<div class="none">${mascot("No encontré ese libro. Puedes agregarlo a mano.","duerme")}</div>`;
+  box.innerHTML=found.map((b,i)=>`<button class="hit" data-i="${i}">${coverSrc(b)?cover(b):`<div class="nocover">${esc(b.title)}</div>`}<b>${esc(b.title)}</b><small>${esc(b.author)}</small>${gen[b.work_key]?`<small>${general(gen[b.work_key])}</small>`:""}<span>Ver</span></button>`).join("")||`<div class="none">${mascot("No encontré ese libro. Puedes agregarlo a mano.","duerme")}</div>`;
   if(!found.length){$("manual").open=true;$("t").value=q}
   box.querySelectorAll("[data-i]").forEach(e=>e.onclick=run(()=>add(found[e.dataset.i])))});
  $("f").onsubmit=go;
@@ -217,12 +217,20 @@ function search(again=""){nav("search");last=search;
   box.innerHTML=`<p>Más de quienes ya lees</p><div class="chiprow">${names.map(n=>`<button type="button">${esc(n)}</button>`).join("")}</div>`;
   box.querySelectorAll("button").forEach(c=>c.onclick=()=>{$("q").value=c.textContent;go()})}).catch(()=>{});
 }
-async function add(b){
- let book=ok(await sb.from("books").select("*").eq("work_key",b.work_key).maybeSingle());
- if(!book)book=ok(await sb.from("books").insert(b).select().single());
- let s=ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id).eq("book_id",book.id).maybeSingle());
- if(!s)s=ok(await sb.from("shelves").insert({book_id:book.id}).select("*, books(*)").single());
- await detail(s);
+// Tocar un libro solo lo muestra: se guarda cuando la persona elige.
+async function add(b,from,direct){
+ const found=ok(await sb.from("books").select("*").eq("work_key",b.work_key).maybeSingle());
+ const mineAlready=found&&ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id).eq("book_id",found.id).maybeSingle());
+ if(mineAlready)return detail(mineAlready);
+ const save=async status=>{const book=found||ok(await sb.from("books").insert(b).select().single());
+  const s=ok(await sb.from("shelves").insert({book_id:book.id,status,...(status=="leido"?{finished:new Date().toLocaleDateString("sv")}:{})}).select("*, books(*)").single());
+  await detail(s);say({quiero:"Guardado en «Quiero leer».",leyendo:"Guardado en «Estoy leyendo».",leido:"Guardado en «Leídos». Ponle tu nota."}[status])};
+ if(direct)return save("quiero");
+ const gen=(await ratings([b]))[b.work_key];back(from);toTop();
+ v.innerHTML=`<div class="hero">${cover(b)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p>${gen?`<p class="gen">${general(gen)}</p>`:""}</div>
+ <button class="go" data-save="quiero">🔖 Quiero leerlo</button><button data-save="leyendo">📖 Lo estoy leyendo</button><button data-save="leido">✅ Ya lo leí</button>
+ <p class="center"><small>No se guarda nada hasta que elijas.</small></p>`;
+ v.querySelectorAll("[data-save]").forEach(x=>x.onclick=run(async()=>{v.querySelectorAll("[data-save]").forEach(y=>y.disabled=true);await save(x.dataset.save)}));
 }
 const loadImg=(src,cors)=>new Promise(ok=>{const i=new Image();if(cors)i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=()=>ok(null);setTimeout(()=>ok(null),4000);i.src=src});
 async function shareCard(b,rating){
@@ -265,7 +273,7 @@ async function wrapped(year,quiet){nav("home");back();const all=await mine(),now
  <section class="type"><small>En ${year} fuiste…</small><div class="emoji">${d.type.emoji}</div><h2>${d.type.name}</h2><p>${d.type.text}</p>
  ${[["Tu superpoder",d.type.power],["Tu debilidad",d.type.weak],["Tu frase","«"+d.type.phrase+"»"]].map(([a,b])=>`<div><small>${a}</small><br>${b}</div>`).join("")}
  ${d.mix.map(([g,n])=>`<p class="mix">${esc(g)} ${n}%<progress max="100" value="${n}"></progress></p>`).join("")}</section>
- ${d.type?`<section class="panel center"><h3>Comparte tu personalidad ✨</h3><div class="swatches" role="group" aria-label="Color de tu tarjeta">${Object.entries(THEMES).map(([k,t])=>`<button data-theme="${k}" style="--c:${t.bg}"><i></i>${t.name}</button>`).join("")}</div><canvas id="anim" class="preview" role="img" aria-label="Tarjeta animada con tu personalidad lectora"></canvas><button id="sv" class="go" disabled>Grabando video…</button><button id="s2" class="link" disabled>Preparando imagen…</button></section>`:""}
+ ${d.type?`<section class="panel center"><h3>Comparte tu personalidad ✨</h3><div class="swatches" role="group" aria-label="Color de tu tarjeta">${Object.entries(THEMES).map(([k,t])=>`<button data-theme="${k}" style="--c:${t.bg}" aria-label="${t.name}" title="${t.name}"><i></i></button>`).join("")}</div><canvas id="anim" class="preview" role="img" aria-label="Tarjeta animada con tu personalidad lectora"></canvas><button id="sv" class="go" disabled>Grabando video…</button><button id="s2" class="link" disabled>Preparando imagen…</button></section>`:""}
  ${d.top?`<section class="card book">${cover(d.top.books)}<div><small>Tu libro del año</small><br><b>${esc(d.top.books.title)}</b><br>${esc(d.top.books.author)}</div></section>`:""}
  <section class="panel center"><h3>Comparte tus libros 📚</h3><canvas id="anim1" class="preview" role="img" aria-label="Resumen animado con tus libros del año"></canvas><button id="sv1" class="go" disabled>Preparando video…</button><button id="s1" class="link" disabled>Preparando imagen…</button></section>`}`;
  v.querySelectorAll("[data-fm]").forEach(b=>b.onclick=run(async()=>{const ids=d.read.filter(s=>!s.format).map(s=>s.book_id);b.disabled=true;
