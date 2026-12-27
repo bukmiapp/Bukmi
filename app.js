@@ -15,8 +15,19 @@ const cover=b=>coverSrc(b)?`<img src="${esc(coverSrc(b))}" alt="">`:`<div class=
 if(!SUPABASE_URL.startsWith("https://")){v.innerHTML=mascot("Falta conectar la base de datos. Sigue la guía y completa config.js.","duerme");throw 0}
 const sb=createClient(SUPABASE_URL,SUPABASE_KEY);
 let me=null, prof=null;
-const face=async size=>{if(!prof.avatar)return"";const {data}=await sb.storage.from("avatars").createSignedUrl(prof.avatar,3600);
- return data?`<img src="${esc(data.signedUrl)}" alt="Tu foto de perfil" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover">`:""};
+// La foto propia se guarda en el teléfono: se descarga una vez y después aparece al instante.
+let myPhoto=null;
+async function loadPhoto(path){const key="foto/"+path,cache=await self.caches?.open("bukmi-fotos").catch(()=>null);
+ let res=await cache?.match(key);
+ if(!res){const {data}=await sb.storage.from("avatars").createSignedUrl(path,3600);if(!data)return"";
+  try{res=await fetch(data.signedUrl);if(!res.ok)return data.signedUrl}catch{return data.signedUrl}
+  cache?.put(key,res.clone()).catch(()=>{})}
+ return URL.createObjectURL(await res.blob())}
+function forgetPhoto(){myPhoto=null;self.caches?.delete("bukmi-fotos").catch(()=>{})}
+const face=async size=>{if(!prof.avatar)return"";
+ if(myPhoto?.path!=prof.avatar)myPhoto={path:prof.avatar,url:loadPhoto(prof.avatar)};
+ const url=await myPhoto.url;if(!url){myPhoto=null;return""}
+ return `<img src="${esc(url)}" alt="Tu foto de perfil" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover">`};
 // Ajuste de la foto: acercar con la barra o con dos dedos, y arrastrar para mover.
 async function cropper(file,save,cancel){const img=new Image(),url=URL.createObjectURL(file);img.src=url;await img.decode();URL.revokeObjectURL(url);
  v.innerHTML=`<h2 class="center">Ajusta tu foto</h2><canvas id="crop" width="400" height="400" aria-label="Vista previa de tu foto"></canvas>
@@ -325,7 +336,7 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
   await cropper(file,async blob=>{say("Subiendo foto…");const old=prof.avatar,path=`${me.id}/${Date.now()}.jpg`;
    ok(await sb.storage.from("avatars").upload(path,blob,{contentType:"image/jpeg"}));
    prof=ok(await sb.from("profiles").update({avatar:path}).eq("id",me.id).select().single());
-   if(old)await sb.storage.from("avatars").remove([old]);await profile();say("Foto guardada.")},profile)});
+   if(old){await sb.storage.from("avatars").remove([old]);forgetPhoto()}await profile();say("Foto guardada.")},profile)});
 }
 const GENRE_ICON=["📖","💘","🔪","🕵️","🐉","🚀","👻","🏰","🎒","🏛️","🌸","👤","🧠","🌱","💼","💥"];
 function editProfile(){
@@ -353,14 +364,10 @@ const back=to=>{prev=to||null;$("goback").hidden=false};
 $("goback").onclick=run(()=>{scrollTo(0,0);return (prev||last)()});
 async function community(tab){nav("profile");await social.community({sb,v,$,me,prof:()=>prof,esc,cover,coverSrc,ok,run,say,mascot,add,back,
  save:async p=>{prof=ok(await sb.from("profiles").update(p).eq("id",me.id).select().single())}},tab)}
-// Saludo al entrar: se va solo, o al tocarlo.
-function hello(){const o=document.createElement("button");o.className="hello";
- o.innerHTML=`<img src="mascota.png" alt=""><b>¡Hola, ${esc((prof.name||prof.username).split(" ")[0])}! 👋</b><span>¿Qué historia vivimos hoy?</span>`;
- const bye=()=>{o.classList.add("bye");setTimeout(()=>o.remove(),400)};o.onclick=bye;document.body.append(o);setTimeout(bye,1800)}
 sb.auth.onAuthStateChange((event,session)=>setTimeout(run(async()=>{
  if(event=="PASSWORD_RECOVERY"){recovering=true;me=session.user;prof=ok(await sb.from("profiles").select("*").eq("id",me.id).single());return newPassword()}
- if(!session){me=null;recovering=false;return auth()}
+ if(!session){me=null;recovering=false;forgetPhoto();return auth()}
  if(me?.id==session.user.id||recovering)return;
- me=session.user;prof=ok(await sb.from("profiles").select("*").eq("id",me.id).single());hello();await home();
+ me=session.user;prof=ok(await sb.from("profiles").select("*").eq("id",me.id).single());await home();
 }),0));
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
