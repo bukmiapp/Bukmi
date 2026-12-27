@@ -49,7 +49,7 @@ export async function person(app,id,tab="all"){const {v,$,esc,run,ok,sb,me}=app;
  app.back(()=>community(app,tab));
  const n=c?.[0]||{followers:0,following:0},read=shelf.filter(s=>s.status=="leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||"")));
  const loved=shelf.filter(s=>s.favorite||Number(s.rating)>=4.5),now=shelf.filter(s=>s.status=="leyendo"),list=[],following=follows.has(id);
- const type=summary(shelf,String(new Date().getFullYear())).type;
+ const y=new Date().getFullYear(),type=summary(shelf,String(y)).type||summary(shelf,String(y-1)).type;
  const row=(title,items)=>items.length?`<h2>${title}</h2><div class="shelf">${items.slice(0,12).map(s=>`<button class="mini" data-b="${list.push(s.books)-1}">${app.coverSrc(s.books)?app.cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):esc(s.books.title)}</small></button>`).join("")}</div>`:"";
  const reviews=read.filter(s=>s.review).slice(0,5);
  v.innerHTML=`<header class="cover-head">${pic}<h1>${esc(p.name||p.username)}</h1><p>@${esc(p.username)}${p.city||p.country?" · 📍 "+esc([p.city,p.country].filter(Boolean).join(", ")):""}</p>${p.bio?`<p><i>${esc(p.bio)}</i></p>`:""}${p.genres?`<div class="tags">${p.genres.split(", ").map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}</header>

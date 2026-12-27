@@ -299,7 +299,7 @@ async function detail(s){nav("library");back();const b=s.books;
 }
 async function profile(){nav("profile");last=profile;const [all,pic,counted]=await Promise.all([mine(),face(120),sb.rpc("social_counts",{u:me.id})]);
  const fans=counted.data?.[0]||{followers:0,following:0};
- const year=String(new Date().getFullYear()),d=summary(all,year),read=all.filter(s=>s.status=="leido"),rated=read.filter(s=>s.rating);
+ const year=String(new Date().getFullYear()),d=summary(all,year),type=d.type||summary(all,String(year-1)).type,read=all.filter(s=>s.status=="leido"),rated=read.filter(s=>s.rating);
  const average=rated.length?(rated.reduce((a,s)=>a+Number(s.rating),0)/rated.length).toFixed(1).replace(".",","):"–";
  const loved=all.filter(s=>s.favorite||Number(s.rating)>=4.5).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,10);
  const badges=[["🌱","Primera historia",read.length>=1,"Termina 1 libro"],["📚","Estante de 5",read.length>=5,"Termina 5 libros"],["🔥","Devoralibros",read.length>=12,"Termina 12 libros"],
@@ -308,7 +308,7 @@ async function profile(){nav("profile");last=profile;const [all,pic,counted]=awa
   <h1>${esc(prof.name||prof.username)}</h1><p>@${esc(prof.username)}${prof.city||prof.country?" · 📍 "+esc([prof.city,prof.country].filter(Boolean).join(", ")):""}</p>${prof.bio?`<p><i>${esc(prof.bio)}</i></p>`:""}
   <div class="fans"><button data-c="followers"><b>${Number(fans.followers)}</b> seguidores</button><button data-c="following"><b>${Number(fans.following)}</b> siguiendo</button><button data-c="all" aria-label="Buscar lectores">＋ Buscar</button></div>${prof.genres?`<div class="tags">${prof.genres.split(", ").map(g=>`<span>${esc(g)}</span>`).join("")}</div>`:""}</header>
  <div class="stats three">${[[read.length,"leídos"],[d.read.length+"/"+Number(prof.goal),"meta "+year],[average,"promedio"]].map(([n,t])=>`<div><b>${n}</b><small>${t}</small></div>`).join("")}</div>
- ${d.type?`<button class="persona" id="persona" style="background:${d.type.color}"><span>${d.type.emoji}</span><div><small>Mi personalidad lectora</small><b>${d.type.name}</b></div></button>`:""}
+ ${type?`<button class="persona" id="persona" style="background:${type.color}"><span>${type.emoji}</span><div><small>Mi personalidad lectora</small><b>${type.name}</b></div></button>`:""}
  ${loved.length?`<h2>Mis amores ♥</h2><div class="shelf">${loved.map((s,i)=>`<button class="mini" data-i="${i}">${coverSrc(s.books)?cover(s.books):`<div class="nocover">${esc(s.books.title)}</div>`}<small>${s.rating?"★ "+esc(String(s.rating).replace(".",",")):"♥"}</small></button>`).join("")}</div>`:""}
  <h2>Mis logros</h2><div class="badges">${badges.map(([e,n,got,how])=>`<div class="${got?"got":""}"><span>${e}</span><b>${n}</b><small>${got?"¡Conseguido!":how}</small></div>`).join("")}</div>
  <button class="go" id="edit">✏️ Editar perfil</button>`;
