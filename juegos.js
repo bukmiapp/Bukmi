@@ -61,15 +61,17 @@ function scene(c,list,sel,imgs=new Map(),H=1350){c.width=SW;c.height=H;const x=c
    book(x,p);boxes.push({s,x:p.l-g.w*.09,y:p.t,w:g.w*1.09,h:g.h})}}
  for(const [a,b,k] of vines){x.save();x.translate(a,b);x.scale(k,k);hanging(x);x.restore()}
  lights(x);return boxes}
-export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg}=app;let tab="leido",sel=null;const imgs=new Map();
+// Cuenta de Bukmi que además puede sacar su librería en formato publicación (4:5).
+const POSTER="69ebf910-4119-415d-b2b6-e63afcce0041";
+export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg,uid}=app;let tab="leido",sel=null;const imgs=new Map();
  const draw=()=>{const list=all.filter(s=>s.status==tab);
   v.innerHTML=`<h1 class="libh">Mi librería</h1><div class="seg">${[["leido","Leídos"],["quiero","Por leer"],["leyendo","Leyendo"]].map(([k,n])=>`<button data-t="${k}" class="${k==tab?"on":""}">${n}</button>`).join("")}</div>
   <canvas id="room" class="room" role="img" aria-label="${esc(list.map(s=>s.books.title).join(", ")||"Repisa vacía")}"></canvas>
-  <div id="pick"></div>${list.length?'<button id="shareLib" class="go" disabled>Preparando imagen…</button>':""}`;
+  <div id="pick"></div>${list.length?'<button id="shareLib" class="go" disabled>Preparando imagen…</button>':""}${list.length&&uid==POSTER?'<button id="sharePost" disabled>Preparando post…</button>':""}`;
   const c=v.querySelector("#room"),pick=v.querySelector("#pick");let boxes=[],height=0;
   // El alto del mueble se calcula para que todo quepa en la pantalla, sin bajar.
   const tall=()=>{if(!height){const view=document.getElementById("scroll"),w=c.clientWidth||360,top=c.getBoundingClientRect().top-(view?.getBoundingClientRect().top||0)+(view?.scrollTop||0);
-    height=Math.round(SW*Math.max(300,(view?.clientHeight||innerHeight*.85)-top-(list.length?158:92))/w)}return height};
+    height=Math.round(SW*Math.max(300,(view?.clientHeight||innerHeight*.85)-top-(list.length?(uid==POSTER?220:158):92))/w)}return height};
   const paint=()=>{boxes=scene(c,list,sel,imgs,tall());
    pick.innerHTML=sel?`<button class="card book mini" id="see">${cover(sel.books)}<div><b>${esc(sel.books.title)}</b><br>${esc(sel.books.author)}<br><small>${sel.rating?"★ "+esc(String(sel.rating).replace(".",",")):""} · Toca para abrir</small></div></button>`:`<p class="center">${list.length?"Toca un libro para verlo.":"Esta repisa está vacía todavía."}</p>`;
    const see=pick.querySelector("#see");if(see)see.onclick=()=>open(sel)};
@@ -79,10 +81,19 @@ export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg}=app;
   const covers=Promise.all(list.slice(0,80).map(async s=>{if(!imgs.has(s))imgs.set(s,await coverImg(s.books))})).then(()=>{if(c.isConnected)paint()});
   v.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;sel=null;draw()});
   const btn=v.querySelector("#shareLib");if(btn)shareBtn(btn,covers.then(()=>shelfCard(list,tab,app,imgs)),"Mi librería en Bukmi 📚");
+  const post=v.querySelector("#sharePost");if(post)shareBtn(post,covers.then(()=>shelfPost(list,tab,app,imgs)),"","Imagen para post de Instagram");
  };draw()}
 
 const W=1080,H=1920;
 function canvas(bg){const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle=bg;x.fillRect(0,0,W,H);x.textAlign="center";return [c,x]}
+async function shelfPost(list,tab,{loadImg},imgs){const logo=await loadImg("logo.png");await document.fonts?.ready;
+ const room=document.createElement("canvas");scene(room,list,null,imgs,1040);
+ const c=document.createElement("canvas");c.width=W;c.height=1350;const x=c.getContext("2d");x.fillStyle="#BEA994";x.fillRect(0,0,W,1350);x.textAlign="center";
+ x.fillStyle="#3F2415";x.font="80px 'DM Serif Display',serif";x.fillText(tab=="leido"?"Mi librería":tab=="quiero"?"Mis próximas lecturas":"Ahora leyendo",540,105,960);
+ x.font="36px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"libro":"libros"}`,540,160);
+ x.drawImage(room,(W-960)/2,185,960,960*room.height/room.width);
+ if(logo){const h=150,w=h*logo.width/logo.height;x.drawImage(logo,540-w/2,1190,w,h)}
+ return toFile(c,"bukmi-libreria-post.png")}
 const toFile=(c,name)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(new File([b],name,{type:"image/png"})):no(new Error("sin imagen")),"image/png"));
 function footer(x,logo){if(!logo)return;const h=200,w=h*logo.width/logo.height;x.drawImage(logo,540-w/2,1690,w,h)}
 

@@ -320,7 +320,7 @@ async function wrapped(year,quiet){nav("home");back();const all=await mine(),now
 }
 async function game(name){nav("library");back();const all=await mine();
  const visits=name=="passport"?ok(await sb.from("notes").select("book_id,store").eq("user_id",me.id).neq("store","")):[];
- juegos[name]({v,esc,cover,all,visits,shareBtn,loadImg,coverImg,open:s=>run(()=>detail(s))()})}
+ juegos[name]({v,esc,cover,all,visits,uid:me.id,shareBtn,loadImg,coverImg,open:s=>run(()=>detail(s))()})}
 const shelves=()=>game("library"), battle=()=>game("battle"), passport=()=>game("passport");
 const KNOWN=["Antártica","Feria Chilena del Libro","Buscalibre","Miralibros","Casa del Libro","Qué Leo","Contrapunto"];
 const gameButtons='<div class="row games"><button data-go="shelves">📚 Librería</button><button data-go="battle">⚔️ Batalla</button><button data-go="passport">🛂 Pasaporte</button></div>';
