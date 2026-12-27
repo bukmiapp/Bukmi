@@ -24,7 +24,8 @@ function book(x,p){const {l,t,w,h,img,s}=p,side=w*.09,page=h*.1,face=h-page;
  if(img){const k=Math.max(w/img.width,face/img.height),sw=w/k,sh=face/k;x.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,l,t+h*.015,w,face-h*.015)}
  else blank(x,s.books,l,t+h*.015,w,face-h*.015);
  box(x,"#ffffff33",l+w*.035,t+h*.015,Math.max(1.5,w*.018),face-h*.015);
- if(s.favorite){const r=Math.max(11,w*.13);x.fillStyle="#FBF3E6";x.beginPath();x.arc(l+w-r*.4,t+r*.4,r,0,7);x.fill();x.fillStyle="#C0395B";x.textAlign="center";x.textBaseline="middle";x.font=`${r*1.4}px sans-serif`;x.fillText("♥",l+w-r*.4,t+r*.45)}}
+ if(s.favorite){const r=Math.max(11,w*.13);x.fillStyle="#FBF3E6";x.beginPath();x.arc(l+w-r*.4,t+r*.4,r,0,7);x.fill();x.fillStyle="#C0395B";x.textAlign="center";x.textBaseline="middle";x.font=`${r*1.4}px sans-serif`;x.fillText("♥",l+w-r*.4,t+r*.45)}
+ if(s.spicy>0){const e=Math.max(12,w*.15),n=s.spicy;box(x,"#FBF3E6",l+2,t+face-e*1.5,e*1.15*n+8,e*1.45,e*.7);x.fillStyle="#000";x.textAlign="left";x.textBaseline="middle";x.font=`${e}px sans-serif`;x.fillText("🌶️".repeat(n),l+6,t+face-e*.72,e*1.15*n)}}
 // Adornos para los espacios libres. Se dibujan en una caja de 100 × 150 apoyada en la repisa.
 const leaf=(x,a,b,r,turn,color="#5E8B4A")=>{x.save();x.translate(a,b);x.rotate(turn);x.fillStyle=color;x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(r*.6,-r*.62,r*1.5,0);x.quadraticCurveTo(r*.6,r*.62,0,0);x.fill();
  x.strokeStyle="#ffffff40";x.lineWidth=.8;x.beginPath();x.moveTo(0,0);x.lineTo(r*1.2,0);x.stroke();x.restore()};
@@ -73,7 +74,7 @@ export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg,uid}=
   const tall=()=>{if(!height){const view=document.getElementById("scroll"),w=c.clientWidth||360,top=c.getBoundingClientRect().top-(view?.getBoundingClientRect().top||0)+(view?.scrollTop||0);
     height=Math.round(SW*Math.max(300,(view?.clientHeight||innerHeight*.85)-top-(list.length?(uid==POSTER?220:158):92))/w)}return height};
   const paint=()=>{boxes=scene(c,list,sel,imgs,tall());
-   pick.innerHTML=sel?`<button class="card book mini" id="see">${cover(sel.books)}<div><b>${esc(sel.books.title)}</b><br>${esc(sel.books.author)}<br><small>${sel.rating?"★ "+esc(String(sel.rating).replace(".",",")):""} · Toca para abrir</small></div></button>`:`<p class="center">${list.length?"Toca un libro para verlo.":"Esta repisa está vacía todavía."}</p>`;
+   pick.innerHTML=sel?`<button class="card book mini" id="see">${cover(sel.books)}<div><b>${esc(sel.books.title)}</b><br>${esc(sel.books.author)}<br><small>${sel.rating?"★ "+esc(String(sel.rating).replace(".",",")):""}${sel.spicy>0?" "+"🌶️".repeat(sel.spicy):""} · Toca para abrir</small></div></button>`:`<p class="center">${list.length?"Toca un libro para verlo.":"Esta repisa está vacía todavía."}</p>`;
    const see=pick.querySelector("#see");if(see)see.onclick=()=>open(sel)};
   c.onclick=e=>{const r=c.getBoundingClientRect(),a=(e.clientX-r.left)*c.width/r.width,b=(e.clientY-r.top)*c.height/r.height;
    const hit=[...boxes].reverse().find(q=>a>=q.x&&a<=q.x+q.w&&b>=q.y&&b<=q.y+q.h);if(hit){sel=hit.s;paint()}};
