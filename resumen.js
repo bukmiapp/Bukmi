@@ -11,6 +11,11 @@ const TYPES=[
  T("Adicto al drama ajeno","🎭",["Novela"],"#176F76","Vives cada historia como si les pasara a tus amigos.","Encariñarte en diez páginas","Los personajes que toman pésimas decisiones","¿Pero cómo se le ocurre hacer eso?"),
  T("Protagonista eterno","⚡",["Juvenil","Cómic y manga"],"#1F6FA8","Lees con toda la intensidad.","Maratonear sagas completas","Elegir bando y defenderlo","Ese personaje es mío.")];
 const FEELINGS=T("Puro sentimiento","🥹",[],"#B4436C","Lees para sentir: te enamoras, lloras y los personajes se quedan contigo por días.","Ponerte en el lugar de cualquiera","Las historias de amor que duelen un poquito","Estoy bien, solo se me metió un capítulo en el ojo.");
+// Mezclas: el romance junto a otro género que pesa harto dice más que cualquiera de los dos por separado.
+const COMBOS=[
+ [["Fantasía","Ciencia ficción"],T("Amor de otro mundo","🧚",[],"#5B3F8C","Quieres romance, pero con magia, reinos o galaxias de por medio.","Creer en amores imposibles","El enemigo que termina siendo el amor de su vida","Si no hay dragones, que al menos haya tensión.")],
+ [["Thriller","Policial","Terror"],T("Corazón con suspenso","🖤",[],"#6D1F33","Te gusta enamorarte y desconfiar en el mismo libro: el corazón acelerado, por lo que sea.","Sospechar del galán","Los secretos que se revelan al final","Qué lindo… ¿y qué esconde?")],
+ [["Histórica","Clásicos"],T("Amores de otra época","💌",[],"#7A5230","Te conmueven las historias donde amar costaba: guerras, cartas y esperas largas.","Emocionarte con una sola mirada","Las cartas que llegan tarde","Ya nadie escribe cartas así.")]];
 const EXPLORER=T("Picaflor literario","🐦",[],"#A8512F","No te casas con ningún género: pruebas de todo.","Tener tema con cualquiera","La estantería de novedades","¿Y esto de qué se tratará?");
 // Si ningún catálogo sabe el género, la personalidad sale de cuánto lee.
 const BY_COUNT=[[12,T("Devoralibros","🔥",[],"#A8512F","Los libros no te duran nada.","Leer en cualquier parte","La pila de pendientes","¿Cuál sigue?")],
@@ -33,6 +38,26 @@ export const FORMATS={papel:{emoji:"📖",name:"Papel",title:"Amante del papel",
  audio:{emoji:"🎧",name:"Audiolibro",title:"Todo oídos",text:"Las historias te acompañan a todas partes."}};
 const HYBRID={emoji:"✨",title:"Lectura sin límites",text:"En papel, en pantalla o con audífonos: a ti lo que te importa es la historia."};
 export const MIN_BOOKS=3;
+// Las razones salen solo de lo que la persona registró: así la personalidad se reconoce.
+function reasons(all,read,rated,genres,tagged,average,top,author,type){
+ const why=[],total=read.length,n=g=>genres.find(x=>x[0]==g)?.[1]||0,dec=x=>x.toFixed(1).replace(".",",");
+ const combo=COMBOS.find(c=>c[1]==type);
+ if(combo){const [g,m]=genres.find(x=>combo[0].includes(x[0]));why.push(`Mezclaste romance (${n("Romance")}) con ${g.toLowerCase()} (${m}) entre tus ${tagged} libros: esa combinación te define.`)}
+ else if(tagged){const feel=n("Romance")+n("Novela")+n("Juvenil"),[g,top1]=genres[0];
+  if(n("Romance")&&feel/tagged>=0.5&&genres.filter(x=>["Romance","Novela","Juvenil"].includes(x[0])).length>1)why.push(`${feel} de tus ${tagged} libros fueron historias de emociones: romance y novela.`);
+  else why.push(`${top1} de tus ${tagged} libros ${top1==1?"fue":"fueron"} de ${g.toLowerCase()}, tu género del año.`);
+  const other=genres.find(x=>!["Romance","Novela","Juvenil"].includes(x[0]));
+  if(other&&genres.length>=3&&other[1]/tagged<0.25)why.push(`Y aun así te diste una vuelta por ${other[0].toLowerCase()}: no lees una sola cosa.`)}
+ const loved=rated.filter(s=>Number(s.rating)>=4.5).length;
+ if(rated.length>=2){
+  if(average>=4.4)why.push(`Cuando te gusta, te entregas: tu promedio es ★ ${dec(average)}${loved>1?` y ${loved} libros rozaron la perfección`:""}.`);
+  else if(average<=3.4)why.push(`Tienes paladar exigente: tu promedio es ★ ${dec(average)}, no te convence cualquiera.`);
+  else why.push(`Calificas con criterio: promedio ★ ${dec(average)}${loved?`, y solo ${loved==1?"uno se ganó":loved+" se ganaron"} casi todas las estrellas`:""}.`)}
+ if(author)why.push(`Volviste a ${author[0]}: ${author[1]} libros. Ya tienes a alguien de cabecera.`);
+ if(top&&Number(top.rating)>=4)why.push(`El que más te marcó fue «${top.books.title}» (★ ${dec(Number(top.rating))}).`);
+ if(all.some(s=>s.status=="abandonado"))why.push("Si un libro no te atrapa, lo dejas sin culpa: tu tiempo vale.");
+ else if(total>=12)why.push(`${total} libros en el año: más de uno al mes. La lectura es parte de tu rutina.`);
+ return why.slice(0,4)}
 export function summary(all,year){
  const read=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year));
  const rated=read.filter(s=>s.rating);
@@ -43,7 +68,9 @@ export function summary(all,year){
   const love=n("Romance"),heart=love+n("Novela")+n("Juvenil");
   const [g,top]=genres.find(x=>x[0]!="Novela")||["",0];
   // Novelas y romance juntos pesan más que cualquier otro género suelto.
+  const combo=COMBOS.find(([gs])=>gs.reduce((t,x)=>t+n(x),0)/tagged>=0.25);
   if(love/tagged>=0.6)type=byName("Corazón sin remedio");
+  else if(love/tagged>=0.25&&combo)type=combo[1];
   else if(love&&heart/tagged>=0.5)type=FEELINGS;
   else if(top/tagged>=0.4)type=TYPES.find(t=>t.genres.includes(g));
   else if(n("Novela")/tagged>=0.4)type=byName("Adicto al drama ajeno");
@@ -62,7 +89,8 @@ export function summary(all,year){
  let format=null;
  if(known){const [key,n]=formats[0];format={...(n/known>=0.6?FORMATS[key]:HYBRID),mix:formats.map(([k,n])=>`${FORMATS[k].name} ${Math.round(100*n/known)}%`).join(" · ")}}
  const author=count(read.map(s=>s.books?.author).filter(a=>a&&!/desconocid|unknown/i.test(a)))[0];
- return {read,average,top,genres,mix,type,format,author:author?.[1]>1?author:null,favorites:read.filter(s=>s.favorite).length};
+ const why=type?reasons(all,read,rated,genres,tagged,average,top,author?.[1]>1?author:null,type):[];
+ return {why,read,average,top,genres,mix,type,format,author:author?.[1]>1?author:null,favorites:read.filter(s=>s.favorite).length};
 }
 
 const W=1080,H=1920;
