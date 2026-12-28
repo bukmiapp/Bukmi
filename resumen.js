@@ -33,6 +33,24 @@ export async function lookupGenre(title,author){
  return google&&google!="Novela"?google:apple||google;
 }
 
+// Páginas aproximadas de los libros leídos (sin contar audiolibros). Si el libro no trae el dato se busca
+// en los catálogos; los que sigan sin dato se calculan con el promedio. Con menos de la mitad, no se muestra.
+export async function estimatePages(read){
+ const list=read.filter(s=>s.format!="audio").slice(0,60),ok=n=>n>30&&n<3000?Math.round(n):0;
+ const get=async u=>(await fetch(u,{signal:AbortSignal.timeout?.(6000)})).json();
+ const median=a=>{const n=a.map(ok).filter(Boolean).sort((p,q)=>p-q);return n[Math.floor(n.length/2)]||0};
+ const find=async s=>{const own=ok(s.pages)||ok(s.books.pages);if(own)return own;
+  const title=String(s.books.title).replace(/\(.*?\)/g,"").split(":")[0].trim(),author=String(s.books.author||""),key="bukmi-pages-"+title+"|"+author;
+  try{const saved=ok(+localStorage.getItem(key));if(saved)return saved}catch{}
+  let n=await get("https://www.googleapis.com/books/v1/volumes?maxResults=5&q="+encodeURIComponent(`intitle:${title} ${author}`)).then(r=>median((r.items||[]).map(i=>i.volumeInfo.pageCount))).catch(()=>0);
+  n||=await get("https://openlibrary.org/search.json?limit=3&fields=number_of_pages_median&title="+encodeURIComponent(title)+"&author="+encodeURIComponent(author)).then(r=>median((r.docs||[]).map(d=>d.number_of_pages_median))).catch(()=>0);
+  if(n)try{localStorage.setItem(key,n)}catch{}
+  return n};
+ const found=[];for(let i=0;i<list.length;i+=5)found.push(...await Promise.all(list.slice(i,i+5).map(find)));
+ const known=found.filter(Boolean);if(!known.length||known.length<list.length/2)return 0;
+ const sum=known.reduce((a,b)=>a+b,0),total=sum+(list.length-known.length)*sum/known.length;
+ return Math.round(total/100)*100;
+}
 export const FORMATS={papel:{emoji:"📖",name:"Papel",title:"Amante del papel",text:"Amas pasar las páginas y oler libro nuevo."},
  digital:{emoji:"📱",name:"Kindle / digital",title:"Biblioteca de bolsillo",text:"Tu biblioteca entera cabe en la cartera."},
  audio:{emoji:"🎧",name:"Audiolibro",title:"Todo oídos",text:"Las historias te acompañan a todas partes."}};
@@ -90,7 +108,8 @@ export function summary(all,year){
  if(known){const [key,n]=formats[0];format={...(n/known>=0.6?FORMATS[key]:HYBRID),mix:formats.map(([k,n])=>`${FORMATS[k].name} ${Math.round(100*n/known)}%`).join(" · ")}}
  const author=count(read.map(s=>s.books?.author).filter(a=>a&&!/desconocid|unknown/i.test(a)))[0];
  const why=type?reasons(all,read,rated,genres,tagged,average,top,author?.[1]>1?author:null,type):[];
- return {why,read,average,top,genres,mix,type,format,author:author?.[1]>1?author:null,favorites:read.filter(s=>s.favorite).length};
+ return {why,read,average,top,genres,mix,type,format,author:author?.[1]>1?author:null,favorites:read.filter(s=>s.favorite).length,
+  writer:author?.[1]>1?author[0]:(top&&(top.favorite||top.rating>=4)&&!/desconocid|unknown/i.test(top.books.author)?top.books.author:"")||""};
 }
 
 const W=1080,H=1920;
@@ -129,16 +148,17 @@ function paintYear(x,data,year,covers,logo,s=99){
  const facts=[data.favorites?`♥ ${data.favorites} ${data.favorites==1?"favorito":"favoritos"}`:"",data.average?`★ ${data.average.toFixed(1).replace(".",",")} promedio`:""].filter(Boolean).join("  ·  ");
  show(x,s,.8,()=>{x.font=sans(44,"700");x.fillStyle="#EAAE92";x.fillText(facts,540,620);
   if(data.format){x.fillStyle="#F7F5F0";x.font=sans(36);x.fillText(`${data.format.emoji} ${data.format.title}`,540,672)}},20);
+ if(data.pages)show(x,s,1.3,()=>{x.font=sans(46,"700");x.fillStyle="#F7F5F0";x.fillText(`📖 ≈ ${data.pages.toLocaleString("es-CL",{useGrouping:true})} páginas leídas`,540,736)},20);
  // Las repisas: se achican solas para que quepan todos los libros.
  const n=Math.min(MAX,covers.length),cols=n<=4?Math.max(n,1):n<=8?4:n<=15?5:n<=24?6:7,rows=Math.ceil(n/cols);
- const gap=cols>5?14:22,h=Math.min(330,(760-rows*46)/rows,((940-(cols-1)*gap)/cols)*1.5),w=h/1.5,first=710+(760-rows*(h+46))/2;
+ const gap=cols>5?14:22,top=data.pages?765:710,room=1470-top,h=Math.min(330,(room-rows*46)/rows,((940-(cols-1)*gap)/cols)*1.5),w=h/1.5,first=top+(room-rows*(h+46))/2;
  for(let row=0;row<rows;row++){const py=first+row*(h+46),p=ease(s,.6+row*.25,.5);x.fillStyle="#EAAE92";x.fillRect(540-480*p,py+h,960*p,18)}
  for(let i=0;i<n;i++){const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),px=540-(inRow*(w+gap)-gap)/2+(i%cols)*(w+gap),py=first+row*(h+46);
   const from=1+i*(2.4/n),p=ease(s,from,.7);if(!p)continue;
   const float=still||p<1?0:Math.sin(m*2.2+i*.8)*5-5;
   x.save();x.globalAlpha=Math.min(1,p*1.5);x.drawImage(sprite(covers[i],w,h),px-PAD,py+(1-p)*380+float-PAD);x.restore()}
  if(covers.length>MAX){x.fillStyle="#F7F5F0";x.font=sans(32);x.fillText(`+ ${covers.length-MAX} más`,540,first+rows*(h+46)+2)}
- const boxes=[data.genres[0]&&["MI GÉNERO FAVORITO",data.genres[0][0]],data.author&&["AUTOR MÁS LEÍDO",data.author[0]]].filter(Boolean);
+ const boxes=[data.genres[0]&&["MI GÉNERO FAVORITO",data.genres[0][0]],data.writer&&["MI PLUMA FAVORITA",data.writer]].filter(Boolean);
  boxes.forEach(([label,value],i)=>show(x,s,3.6+i*.4,()=>{const w=boxes.length>1?455:700,left=540-(boxes.length*w+(boxes.length-1)*30)/2+i*(w+30);
   x.fillStyle="#F7F5F0";x.beginPath();x.roundRect?.(left,1495,w,170,34);x.fill();
   x.fillStyle="#176F76";x.font=sans(28,"700");x.fillText(label,left+w/2,1545,w-30);x.fillStyle="#202829";x.font=serif(46);wrap(x,value,left+w/2,1601,2,46,w-40)}));

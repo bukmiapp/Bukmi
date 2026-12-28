@@ -1,6 +1,6 @@
 import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import {SUPABASE_URL,SUPABASE_KEY,GOOGLE} from "./config.js";
-import {summary,yearCard,typeCard,typeVideo,yearVideo,finishCard,finishVideo,THEMES,MIN_BOOKS,lookupGenre,FORMATS} from "./resumen.js";
+import {summary,yearCard,typeCard,typeVideo,yearVideo,finishCard,finishVideo,THEMES,MIN_BOOKS,lookupGenre,estimatePages,FORMATS} from "./resumen.js";
 import * as juegos from "./juegos.js";
 import * as social from "./social.js";
 const $=i=>document.getElementById(i), v=$("v");
@@ -290,9 +290,10 @@ async function wrapped(year,quiet){nav("home");back();const all=await mine(),now
  const missing=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year)&&!s.genre).slice(0,20);
  const genres=Promise.all(missing.map(async s=>{s.genre=await lookupGenre(s.books.title,s.books.author).catch(()=>"");
   if(s.genre)await sb.from("shelves").update({genre:s.genre}).eq("user_id",me.id).eq("book_id",s.book_id)}));
+ const counting=estimatePages(all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year))).catch(()=>0);
  const read=all.some(s=>s.status=="leido"&&s.finished?.startsWith(year));
- if(!quiet&&read){v.innerHTML=bookWall("Contando tus libros…");await countUp(genres);if(!v.querySelector(".wall"))return}else await genres;
- const d=summary(all,year),num=n=>n.toFixed(1).replace(".",",");
+ if(!quiet&&read){v.innerHTML=bookWall("Contando tus libros…");await countUp(Promise.all([genres,counting]));if(!v.querySelector(".wall"))return}else await genres;
+ const d=summary(all,year),num=n=>n.toFixed(1).replace(".",",");d.pages=await counting;
  v.innerHTML=`<h1>Mi año lector ✨</h1>${years.length>1?`<select id="yr" aria-label="Año">${years.map(y=>`<option ${y==year?"selected":""}>${y}</option>`).join("")}</select>`:""}
  ${!d.read.length?mascot(`Todavía no tienes libros terminados en ${year}. Márcalos como «Leído» y aquí aparece tu resumen.`,"duerme")+'<button class="go" id="add">Agregar un libro</button>':`
  <section class="goal"><div style="flex:1;text-align:center"><b class="big">${d.read.length}</b><p>${d.read.length==1?"libro leído":"libros leídos"} en ${year}</p></div></section>
