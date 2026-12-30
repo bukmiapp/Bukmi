@@ -34,7 +34,7 @@ export async function lookupGenre(title,author){
 }
 
 // Páginas aproximadas de los libros leídos (sin contar audiolibros). Si el libro no trae el dato se busca
-// en los catálogos; los que sigan sin dato se calculan con el promedio. Con menos de la mitad, no se muestra.
+// en los catálogos; el total es siempre aproximado.
 export async function estimatePages(read){
  const list=read.filter(s=>s.format!="audio").slice(0,60),ok=n=>n>30&&n<3000?Math.round(n):0;
  const get=async u=>(await fetch(u,{signal:AbortSignal.timeout?.(6000)})).json();
@@ -47,8 +47,9 @@ export async function estimatePages(read){
   if(n)try{localStorage.setItem(key,n)}catch{}
   return n};
  const found=[];for(let i=0;i<list.length;i+=5)found.push(...await Promise.all(list.slice(i,i+5).map(find)));
- const known=found.filter(Boolean);if(!known.length||known.length<list.length/2)return 0;
- const sum=known.reduce((a,b)=>a+b,0),total=sum+(list.length-known.length)*sum/known.length;
+ if(!list.length)return 0;
+ // Los libros sin dato se calculan con el promedio de los demás (o 350 si ningún catálogo responde).
+ const known=found.filter(Boolean),sum=known.reduce((a,b)=>a+b,0),total=sum+(list.length-known.length)*(known.length?sum/known.length:350);
  return Math.round(total/100)*100;
 }
 export const FORMATS={papel:{emoji:"📖",name:"Papel",title:"Amante del papel",text:"Amas pasar las páginas y oler libro nuevo."},
@@ -143,15 +144,17 @@ function paintYear(x,data,year,covers,logo,s=99){
  x.textAlign="center";x.fillStyle="#176F76";x.fillRect(0,0,W,H);
  x.font=sans(34);for(let i=0;i<10;i++){x.save();x.globalAlpha=still?.4:.15+.6*Math.abs(Math.sin(m*2+i*1.7));x.fillStyle="#F2D6C8";x.fillText("✦",60+(i*431)%960,90+(i*577)%1560);x.restore()}
  show(x,s,0,()=>{x.fillStyle="#F2D6C8";x.font=serif(84);x.fillText(`Mi ${year} en libros`,540,170)},-50);
- x.fillStyle="#F7F5F0";x.font=serif(300);x.fillText(String(Math.round(data.read.length*ease(s,.2,1.8))),540,470);
- x.font=sans(52);x.fillText(data.read.length==1?"libro leído":"libros leídos",540,545);
+ // Dos contadores que suben juntos: páginas y libros. Sin páginas (solo audiolibros), los libros van al centro.
+ const up=ease(s,.2,1.8),num=(value,label,cx,size,width)=>{x.fillStyle="#F7F5F0";x.font=serif(size);x.fillText(value,cx,440,width);x.font=sans(44);x.fillText(label,cx,515,width)};
+ const books=String(Math.round(data.read.length*up)),word=data.read.length==1?"libro leído":"libros leídos";
+ if(data.pages){num(Math.round(data.pages*up).toLocaleString("es-CL",{useGrouping:true}),"páginas aprox.",320,190,520);num(books,word,830,260,340)}
+ else num(books,word,540,300,900);
  const facts=[data.favorites?`♥ ${data.favorites} ${data.favorites==1?"favorito":"favoritos"}`:"",data.average?`★ ${data.average.toFixed(1).replace(".",",")} promedio`:""].filter(Boolean).join("  ·  ");
  show(x,s,.8,()=>{x.font=sans(44,"700");x.fillStyle="#EAAE92";x.fillText(facts,540,620);
   if(data.format){x.fillStyle="#F7F5F0";x.font=sans(36);x.fillText(`${data.format.emoji} ${data.format.title}`,540,672)}},20);
- if(data.pages)show(x,s,1.3,()=>{x.font=sans(46,"700");x.fillStyle="#F7F5F0";x.fillText(`📖 ≈ ${data.pages.toLocaleString("es-CL",{useGrouping:true})} páginas leídas`,540,736)},20);
  // Las repisas: se achican solas para que quepan todos los libros.
  const n=Math.min(MAX,covers.length),cols=n<=4?Math.max(n,1):n<=8?4:n<=15?5:n<=24?6:7,rows=Math.ceil(n/cols);
- const gap=cols>5?14:22,top=data.pages?765:710,room=1470-top,h=Math.min(330,(room-rows*46)/rows,((940-(cols-1)*gap)/cols)*1.5),w=h/1.5,first=top+(room-rows*(h+46))/2;
+ const gap=cols>5?14:22,top=710,room=1470-top,h=Math.min(330,(room-rows*46)/rows,((940-(cols-1)*gap)/cols)*1.5),w=h/1.5,first=top+(room-rows*(h+46))/2;
  for(let row=0;row<rows;row++){const py=first+row*(h+46),p=ease(s,.6+row*.25,.5);x.fillStyle="#EAAE92";x.fillRect(540-480*p,py+h,960*p,18)}
  for(let i=0;i<n;i++){const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols),px=540-(inRow*(w+gap)-gap)/2+(i%cols)*(w+gap),py=first+row*(h+46);
   const from=1+i*(2.4/n),p=ease(s,from,.7);if(!p)continue;
