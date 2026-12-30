@@ -195,8 +195,43 @@ function paintType(x,data,year,logo,s=99,theme=THEMES.nube){
 export async function typeCard(data,year,topImg,logo,theme){
  const [c,x]=canvas("#000");paintType(x,data,year,logo,99,theme);return toFile(c,"bukmi-personalidad.png");
 }
-// Anima una tarjeta en pantalla y graba los primeros 6 segundos. Devuelve el video, o null si el teléfono no puede grabar.
-function record(view,paint,name){
+// Arma el video cuadro por cuadro, cada uno con su hora exacta: si el teléfono es lento solo demora más,
+// pero el video no se pega ni queda con una duración rara. Devuelve null si el teléfono no puede hacerlo así.
+const FPS=30,SECONDS=6;
+async function encode(view,paint,name){
+ if(!globalThis.VideoEncoder||!globalThis.VideoFrame)return null;
+ const config={codec:"avc1.4d0028",width:720,height:1280,bitrate:5e6,framerate:FPS};
+ if(!(await VideoEncoder.isConfigSupported(config)).supported)return null;
+ const {Muxer,ArrayBufferTarget}=await import("./mp4-muxer.js");
+ const c=document.createElement("canvas");c.width=720;c.height=1280;const x=c.getContext("2d");x.scale(2/3,2/3);
+ const muxer=new Muxer({target:new ArrayBufferTarget(),video:{codec:"avc",width:720,height:1280},fastStart:"in-memory"});
+ let failed=null;
+ const encoder=new VideoEncoder({output:(chunk,meta)=>muxer.addVideoChunk(chunk,meta),error:e=>failed=e});
+ encoder.configure(config);
+ const pause=()=>new Promise(ok=>setTimeout(ok,0));
+ try{for(let i=0;i<FPS*SECONDS;i++){if(failed)throw failed;if(!view.isConnected)return null;
+   paint(x,i/FPS);const frame=new VideoFrame(c,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});
+   encoder.encode(frame,{keyFrame:i%FPS==0});frame.close();
+   do await pause();while(encoder.encodeQueueSize>4&&!failed)}
+  await encoder.flush();if(failed)throw failed;muxer.finalize();
+  return new File([muxer.target.buffer],name,{type:"video/mp4"})}
+ finally{if(encoder.state!="closed")encoder.close()}
+}
+// Muestra la tarjeta animada en pantalla (mientras esté a la vista).
+function play(view,paint){
+ view.width=720;view.height=1280;const x=view.getContext("2d");x.scale(2/3,2/3);let start;
+ const frame=now=>{if(!view.isConnected)return;start??=now;const r=view.getBoundingClientRect();
+  if(r.bottom>0&&r.top<innerHeight)paint(x,((now-start)/1000)%8);requestAnimationFrame(frame)};
+ paint(x,99);requestAnimationFrame(frame);
+}
+async function record(view,paint,name){
+ const video=await encode(view,paint,name).catch(()=>null);
+ if(!view.isConnected)return null;
+ if(video){play(view,paint);return video}
+ return live(view,paint,name);
+}
+// Para teléfonos sin lo anterior: graba la animación en vivo durante 6 segundos.
+function live(view,paint,name){
  view.width=720;view.height=1280;const x=view.getContext("2d");x.scale(2/3,2/3);
  const mime=["video/mp4;codecs=avc1","video/mp4"].find(m=>globalThis.MediaRecorder?.isTypeSupported(m));
  return new Promise(done=>{let rec,start;const parts=[];
