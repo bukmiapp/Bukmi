@@ -107,6 +107,12 @@ async function list(rows){const gen=await ratings(rows.map(s=>s.books));const bo
  v.querySelectorAll("[data-h]").forEach(b=>b.onclick=run(async()=>{const s=rows[b.dataset.h],favorite=!s.favorite;b.disabled=true;
   try{ok(await sb.from("shelves").update({favorite}).eq("user_id",me.id).eq("book_id",s.books.id));s.favorite=favorite;b.textContent=favorite?"♥":"♡";b.setAttribute("aria-pressed",favorite)}finally{b.disabled=false}}))}
 const seen=y=>{try{return localStorage.getItem("bukmi-type-"+me.id)==y}catch{return false}};
+// Años: cada libro leído cuenta en el año en que se terminó. «Antes» queda sin fecha y solo sale en «Todos».
+const thisYear=()=>new Date().getFullYear(), today=()=>new Date().toLocaleDateString("sv");
+const WHEN=()=>[["hoy","Hoy"],["pasado",`En ${thisYear()-1}`],["antes","Antes"]];
+const whenDate=k=>k=="antes"?null:k=="pasado"?`${thisYear()-1}-12-31`:today();
+let libYear="";
+const newYearSeen=y=>{try{return localStorage.getItem("bukmi-year-"+me.id)==y}catch{return true}};
 async function home(){nav("home");last=home;const all=await mine();
  const by=k=>all.filter(s=>s.status==k),now=by("leyendo"),read=by("leido").sort((a,b)=>String(b.finished||"").localeCompare(String(a.finished||""))),want=by("quiero");
  const y=String(new Date().getFullYear()),n=read.filter(s=>s.finished?.startsWith(y)).length,q=Math.min(100,Math.round(100*n/prof.goal));
@@ -123,7 +129,9 @@ async function home(){nav("home");last=home;const all=await mine();
  const month=new Date().getMonth(),season=String(month==0?y-1:y),done=read.filter(s=>s.finished?.startsWith(season)),miss=MIN_BOOKS-done.length;
  const covers=done.filter(s=>coverSrc(s.books)).slice(0,4).map(s=>cover(s.books)),peek=covers.join("")+"<i></i>".repeat(4-covers.length);
  const banner=(month==11||(month==0&&miss<=0))?`<button class="season" id="season"><span class="fan" aria-hidden="true">${peek}</span><b>✨ ${miss>0?`Tu ${season} en libros te espera`:`Tu ${season} en libros<br>ya está listo`}</b><small>${miss>0?`Agrega ${miss==1?"1 libro leído más":miss+" libros leídos"} para descubrirlo →`:"Descubre tu personalidad lectora →"}</small></button>`:"";
+ const welcome=month==0&&!newYearSeen(y)&&read.some(s=>s.finished?.startsWith(String(y-1)));
  v.innerHTML=`<header class="hola"><h1>Hola, ${esc((prof.name||prof.username).split(" ")[0])} 👋</h1><button data-go="profile" aria-label="Mi perfil">${pic||'<img src="mascota.png" alt="">'}</button></header>
+ ${welcome?`<form class="panel center" id="newyear"><b>🥂 ¡Feliz ${y}! Tu ${y-1} quedó guardado 📚</b><p>¿Cuántos libros quieres leer este año?</p><input id="ny" type="number" min="1" max="1000" inputmode="numeric" value="${Number(prof.goal)}" aria-label="Libros en ${y}"><button class="go">Guardar mi meta</button></form>`:""}
  ${banner||`${n<MIN_BOOKS?`<section class="panel unlock"><b>✨ Descubre tu personalidad lectora</b><p>${n?`Llevas ${n} de ${MIN_BOOKS} libros leídos.`:`Agrega ${MIN_BOOKS} libros que hayas leído este año.`}</p><progress max="${MIN_BOOKS}" value="${n}"></progress><button class="go" data-go="search">Agregar un libro que leí</button></section>`
  :!seen(y)?`<section class="panel unlock center"><b>🎉 ¡Tu personalidad lectora está lista!</b><button class="go" data-go="wrapped">Descubrirla</button></section>`:""}`}
  <h2>${now.length?"Continúa leyendo":"Tu próxima lectura"}</h2>
@@ -133,8 +141,10 @@ async function home(){nav("home");last=home;const all=await mine();
  <div class="quick">${quick.map(([go,t,d])=>`<button data-go="${go}">${icon(d)}${t}</button>`).join("")}</div>
  ${recs.length?`<h2>💌 Te recomendaron</h2>${recs.map((r,i)=>`<div class="rec card"><button type="button" class="recbook" data-rec="${i}">${cover(r)}<span><b>${esc(r.title)}</b><small>${esc(r.author)}</small><small class="from">De ${esc(r.sender.split(" ")[0])}${r.message?": “"+esc(r.message)+"”":""}</small></span></button><button type="button" class="recx" data-recx="${i}" aria-label="Quitar recomendación">✕</button></div>`).join("")}`:""}
  <button class="panel foryou" data-go="foryou"><span><b>Para ti</b><small>Libros que te pueden gustar</small></span><i>›</i></button>
- ${shelf("Últimos leídos",read)}${shelf("Quiero leer",want)}`;
+ ${shelf("Últimos leídos",read.filter(s=>s.finished?.startsWith(y)))}${shelf("Quiero leer",want)}`;
  v.querySelectorAll("[data-i]").forEach(b=>b.onclick=run(()=>detail(rows[b.dataset.i])));
+ if($("newyear"))$("newyear").onsubmit=run(async e=>{const goal=Math.max(1,Math.min(1000,+$("ny").value||12));
+  ok(await sb.from("profiles").update({goal}).eq("id",me.id));prof.goal=goal;try{localStorage.setItem("bukmi-year-"+me.id,y)}catch{}await home()});
  v.querySelectorAll("[data-rec]").forEach(b=>b.onclick=run(()=>{const {work_key,title,author,cover_id,cover_url}=recs[b.dataset.rec];return add({work_key,title,author,cover_id,cover_url},home)}));
  v.querySelectorAll("[data-recx]").forEach(b=>b.onclick=run(async()=>{ok(await sb.from("recs").delete().eq("id",recs[b.dataset.recx].id));await home()}));
  if($("season"))$("season").onclick=run(()=>miss>0?search():wrapped(season));
@@ -167,7 +177,15 @@ const wishButton='<button class="wishbtn" data-go="wishlist">🎁 Mi lista de de
 async function library(f="todos"){nav("library");last=library;const all=await mine();
  v.innerHTML=`<h1>Mi biblioteca</h1>${gameButtons}${wishButton}<select id="f">${Object.entries({todos:"Todos",favoritos:"♥ Me encantaron",...EST}).map(([k,n])=>`<option value="${k}" ${k==f?"selected":""}>${n}</option>`).join("")}</select><div id="l"></div>${all.length?"":mascot("Tu biblioteca todavía duerme.","duerme")}`;
  v.querySelectorAll("[data-go]").forEach(b=>b.onclick=run(()=>({shelves,battle,passport,wishlist})[b.dataset.go]()));
- $("f").onchange=run(()=>library($("f").value));list(all.filter(s=>f=="todos"||(f=="favoritos"?s.favorite:s.status==f)))}
+ $("f").onchange=run(()=>library($("f").value));
+ // El año solo separa los leídos: «Quiero leer» y «Leyendo» pasan de un año a otro.
+ const now=String(thisYear()),byYear=f=="todos"||f=="leido",year=libYear||now;
+ if(byYear&&all.length){const years=[...new Set([now,...all.filter(s=>s.status=="leido"&&s.finished).map(s=>s.finished.slice(0,4))])].sort().reverse().slice(0,3);
+  $("l").insertAdjacentHTML("beforebegin",`<p><small>Leídos en:</small></p><div class="seg" id="years">${[...years,"todos"].map(y=>`<button type="button" data-y="${y}" class="${y==year?"on":""}">${y=="todos"?"Todos":y}</button>`).join("")}</div>`);
+  v.querySelectorAll("[data-y]").forEach(b=>b.onclick=run(()=>{libYear=b.dataset.y;return library(f)}))}
+ const rows=all.filter(s=>(f=="todos"||(f=="favoritos"?s.favorite:s.status==f))&&(!byYear||year=="todos"||s.status!="leido"||s.finished?.startsWith(year)));
+ if(all.length&&byYear&&year!="todos"&&!rows.some(s=>s.status=="leido"))$("l").insertAdjacentHTML("beforebegin",`<p class="center">Tu ${year} empieza aquí ✨ Todavía no terminas ningún libro.</p>`);
+ list(rows)}
 const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\(.*?\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
 const pagesOk=n=>n>0&&n<=20000?Math.round(n):null;
 const getJson=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout?.(8000)});if(!r.ok)throw new Error(r.status);return r.json()};
@@ -251,15 +269,19 @@ async function add(b,from,direct){
  const found=ok(await sb.from("books").select("*").eq("work_key",b.work_key).maybeSingle());
  const mineAlready=found&&ok(await sb.from("shelves").select("*, books(*)").eq("user_id",me.id).eq("book_id",found.id).maybeSingle());
  if(mineAlready)return detail(mineAlready);
- const save=async status=>{const book=found||ok(await sb.from("books").insert(b).select().single());
-  const s=ok(await sb.from("shelves").insert({book_id:book.id,status,...(status=="leido"?{finished:new Date().toLocaleDateString("sv")}:{})}).select("*, books(*)").single());
+ const save=async(status,when="hoy")=>{const book=found||ok(await sb.from("books").insert(b).select().single());
+  const s=ok(await sb.from("shelves").insert({book_id:book.id,status,...(status=="leido"?{finished:whenDate(when)}:{})}).select("*, books(*)").single());
   await detail(s);say({quiero:"Guardado en «Quiero leer».",leyendo:"Guardado en «Estoy leyendo».",leido:"Guardado en «Leídos». Ponle tu nota."}[status])};
  if(direct)return save("quiero");
  const gen=(await ratings([b]))[b.work_key];back(from);toTop();
  v.innerHTML=`<div class="hero">${cover(b)}<h2>${esc(b.title)}</h2><p>${esc(b.author)}</p>${gen?`<p class="gen">${general(gen)}</p>`:""}</div>
  <button class="go" data-save="quiero">🔖 Quiero leerlo</button><button data-save="leyendo">📖 Lo estoy leyendo</button><button data-save="leido">✅ Ya lo leí</button>
  <p class="center"><small>No se guarda nada hasta que elijas.</small></p>`;
- v.querySelectorAll("[data-save]").forEach(x=>x.onclick=run(async()=>{v.querySelectorAll("[data-save]").forEach(y=>y.disabled=true);await save(x.dataset.save)}));
+ v.querySelectorAll("[data-save]").forEach(x=>x.onclick=run(async()=>{
+  if(x.dataset.save=="leido"){v.querySelectorAll("[data-save]").forEach(y=>y.remove());
+   v.querySelector(".hero").insertAdjacentHTML("afterend",`<h3 class="center">¿Cuándo lo terminaste?</h3>${WHEN().map(([k,n])=>`<button type="button" data-when="${k}">${n}</button>`).join("")}`);
+   v.querySelectorAll("[data-when]").forEach(w=>w.onclick=run(async()=>{v.querySelectorAll("[data-when]").forEach(y=>y.disabled=true);await save("leido",w.dataset.when)}));return}
+  v.querySelectorAll("[data-save]").forEach(y=>y.disabled=true);await save(x.dataset.save)}));
 }
 const loadImg=(src,cors)=>new Promise(ok=>{const i=new Image();if(cors)i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=()=>ok(null);setTimeout(()=>ok(null),4000);i.src=src});
 async function shareCard(b,rating){
@@ -286,7 +308,9 @@ function shareBtn(btn,filePromise,msg,label="Compartir imagen"){filePromise.then
 const coverImg=b=>{const src=coverSrc(b);return src?loadImg(src+(src.includes("?")?"&":"?")+"cb=1",true):Promise.resolve(null)};
 async function wrapped(year,quiet){nav("home");back();const all=await mine(),now=new Date().getFullYear();
  const years=[...new Set([String(now),...all.filter(s=>s.status=="leido"&&s.finished).map(s=>s.finished.slice(0,4))])].sort().reverse();
- year=year||String(now);
+ // En enero, mientras el año nuevo no tenga libros, se abre el resumen del que termina.
+ const reads=y=>all.some(s=>s.status=="leido"&&s.finished?.startsWith(String(y)));
+ year=year||String(new Date().getMonth()==0&&!reads(now)&&reads(now-1)?now-1:now);
  const missing=all.filter(s=>s.status=="leido"&&s.finished?.startsWith(year)&&!s.genre).slice(0,20);
  const genres=Promise.all(missing.map(async s=>{s.genre=await lookupGenre(s.books.title,s.books.author).catch(()=>"");
   if(s.genre)await sb.from("shelves").update({genre:s.genre}).eq("user_id",me.id).eq("book_id",s.book_id)}));
@@ -357,6 +381,7 @@ async function detail(s){nav("library");back();const b=s.books;
  <form id="f">
  <h3>¿En qué vas?</h3><div class="states">${Object.entries(EST).map(([k,n])=>`<label><input type="radio" name="s" value="${k}" ${k==s.status?"checked":""}><span>${svg(ST[k])}${n}</span></label>`).join("")}</div>
  <section class="card" id="sec-fm"><h3>¿En qué formato?</h3><div class="states three">${Object.entries(FORMATS).map(([k,f])=>`<label><input type="radio" name="fm" value="${k}" ${k==s.format?"checked":""}><span><i>${f.emoji}</i>${f.name}</span></label>`).join("")}</div></section>
+ <section class="card" id="sec-when"><h3>¿Cuándo lo terminaste?</h3><div class="states three">${WHEN().map(([k,n])=>`<label><input type="radio" name="when" value="${k}" ${k=="hoy"?"checked":""}><span>${n}</span></label>`).join("")}</div></section>
  <section class="card" id="sec-ob"><h3>📍 ¿Dónde lo conseguiste?</h3><div class="states three">${[["libreria","🏪","Librería"],["biblioteca","🏛️","Biblioteca"],["prestamo","🤝","Préstamo"],["regalo","🎁","Regalo"]].map(([k,e,n])=>`<label><input type="radio" name="ob" value="${k}" ${k==note?.obtained?"checked":""}><span><i>${e}</i>${n}</span></label>`).join("")}</div>
   <div id="storebox">${field("store","¿Qué librería o tienda online?","text",note?.store||"",'maxlength=60 list="stores" placeholder="Nombre de la librería" autocomplete="off"')}<div class="known" role="group" aria-label="Librerías conocidas">${[...new Set([...stores,...KNOWN])].map(n=>`<button type="button" data-store="${esc(n)}">${esc(n)}</button>`).join("")}</div><datalist id="stores">${stores.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><small>Suma un sello en tu pasaporte lector 🛂</small></div><small>Solo tú lo ves en la app.</small></section>
  <section class="card" id="sec-pg"><h3>Tu avance</h3><progress id="bar" max="100" value="0"></progress><p id="pct" class="center"></p><div class="row">${field("pg","Página actual","number",s.page||"",'min=0 inputmode="numeric"')}${field("tp","Páginas totales","number",s.pages||b.pages||"",'min=1 max=20000 inputmode="numeric"')}</div></section>
@@ -368,7 +393,7 @@ async function detail(s){nav("library");back();const b=s.books;
  <section class="card"><h3>🔒 Mi diario</h3><textarea id="no" rows="4" maxlength="5000" placeholder="Frases, emociones, recuerdos…" aria-label="Diario privado">${esc(note?.body)}</textarea><small>Solo tú lo ves en la app.</small></section>
  <button class="go">Guardar</button></form><button id="del" class="quiet">Quitar de mi biblioteca</button>`;
  const paint=()=>{const k=v.querySelector("[name=s]:checked").value;
-  $("sec-fm").hidden=k=="quiero";$("sec-pg").hidden=k!="leyendo"&&k!="abandonado";$("sec-ra").hidden=$("sec-sp").hidden=k=="quiero";$("sec-ob").hidden=k=="quiero"||["digital","audio"].includes(v.querySelector("[name=fm]:checked")?.value);$("storebox").hidden=v.querySelector("[name=ob]:checked")?.value!="libreria";v.querySelectorAll("[data-store]").forEach(b=>b.classList.toggle("on",b.dataset.store==$("store").value));$("sec-dt").hidden=k=="quiero";
+  $("sec-fm").hidden=k=="quiero";$("sec-pg").hidden=k!="leyendo"&&k!="abandonado";$("sec-ra").hidden=$("sec-sp").hidden=k=="quiero";$("sec-ob").hidden=k=="quiero"||["digital","audio"].includes(v.querySelector("[name=fm]:checked")?.value);$("storebox").hidden=v.querySelector("[name=ob]:checked")?.value!="libreria";v.querySelectorAll("[data-store]").forEach(b=>b.classList.toggle("on",b.dataset.store==$("store").value));$("sec-dt").hidden=k=="quiero";$("sec-when").hidden=k!="leido"||s.status=="leido"||!!$("en").value;
   const t=+$("tp").value,q=t?Math.min(100,Math.round(100*(+$("pg").value||0)/t)):0;$("bar").value=q;$("pct").textContent=t?q+"% leído":"Escribe las páginas totales para ver tu avance";
   let n=+$("ra").value;if(n>0&&n<.5)$("ra").value=n=.5;$("fill").style.width=n*20+"%";$("num").textContent=n?n.toFixed(1).replace(".",",")+" de 5":"Desliza para poner tu nota"};
  v.querySelectorAll("[data-store]").forEach(b=>b.onclick=()=>{$("store").value=b.dataset.store;paint()});
@@ -379,7 +404,7 @@ async function detail(s){nav("library");back();const b=s.books;
  shareBtn($("share"),shareCard(b,note0).catch(()=>shareCard({...b,cover_id:null,cover_url:null},note0)),msg);
  $("f").onsubmit=run(async()=>{const rating=+$("ra").value||null;
   const status=v.querySelector("[name=s]:checked").value,finishedNow=status=="leido"&&s.status!="leido";
-  ok(await sb.from("shelves").update({status,format:v.querySelector("[name=fm]:checked")?.value||"",page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?new Date().toLocaleDateString("sv"):null),rating,favorite:$("fa").checked,review:$("rv").value,spicy:status=="quiero"?0:+v.querySelector("[name=sp]:checked")?.value||0}).eq("user_id",me.id).eq("book_id",b.id));
+  ok(await sb.from("shelves").update({status,format:v.querySelector("[name=fm]:checked")?.value||"",page:+$("pg").value||0,pages:+$("tp").value||null,started:$("st").value||null,finished:$("en").value||(finishedNow?whenDate(v.querySelector("[name=when]:checked")?.value):null),rating,favorite:$("fa").checked,review:$("rv").value,spicy:status=="quiero"?0:+v.querySelector("[name=sp]:checked")?.value||0}).eq("user_id",me.id).eq("book_id",b.id));
   const obtained=$("sec-ob").hidden?"":v.querySelector("[name=ob]:checked")?.value||"";
   ok(await sb.from("notes").upsert({user_id:me.id,book_id:b.id,body:$("no").value,obtained,store:obtained=="libreria"?$("store").value.trim():""}));
   if(finishedNow)return finished(b.id,true);await library();say("Guardado.")});

@@ -64,9 +64,11 @@ function scene(c,list,sel,imgs=new Map(),H=1350){c.width=SW;c.height=H;const x=c
  lights(x);return boxes}
 // Cuenta de Bukmi que además puede sacar su librería en formato publicación (4:5).
 const POSTER="69ebf910-4119-415d-b2b6-e63afcce0041";
-export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg,uid}=app;let tab="leido",sel=null;const imgs=new Map();
- const draw=()=>{const list=all.filter(s=>s.status==tab);
-  v.innerHTML=`<h1 class="libh">Mi librería</h1><div class="seg">${[["leido","Leídos"],["quiero","Por leer"],["leyendo","Leyendo"]].map(([k,n])=>`<button data-t="${k}" class="${k==tab?"on":""}">${n}</button>`).join("")}</div>
+export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg,uid}=app;let tab="leido",sel=null,year=String(new Date().getFullYear());const imgs=new Map();
+ const draw=()=>{const years=[...new Set([String(new Date().getFullYear()),...all.filter(s=>s.status=="leido"&&s.finished).map(s=>s.finished.slice(0,4))])].sort().reverse().slice(0,3);
+  const list=all.filter(s=>s.status==tab&&(tab!="leido"||year=="todos"||s.finished?.startsWith(year)));
+  const label=tab=="leido"&&year!="todos"?year:"";
+  v.innerHTML=`<h1 class="libh">Mi librería</h1><div class="seg">${[["leido","Leídos"],["quiero","Por leer"],["leyendo","Leyendo"]].map(([k,n])=>`<button data-t="${k}" class="${k==tab?"on":""}">${n}</button>`).join("")}</div>${tab=="leido"?`<div class="seg">${[...years,"todos"].map(y=>`<button data-y="${y}" class="${y==year?"on":""}">${y=="todos"?"Todos":y}</button>`).join("")}</div>`:""}
   <canvas id="room" class="room" role="img" aria-label="${esc(list.map(s=>s.books.title).join(", ")||"Repisa vacía")}"></canvas>
   <div id="pick"></div>${list.length?'<button id="shareLib" class="go" disabled>Preparando imagen…</button>':""}${list.length&&uid==POSTER?'<button id="sharePost" disabled>Preparando post…</button>':""}`;
   const c=v.querySelector("#room"),pick=v.querySelector("#pick");let boxes=[],height=0;
@@ -81,28 +83,29 @@ export function library(app){const {v,esc,cover,all,open,shareBtn,coverImg,uid}=
   paint();document.fonts?.load("30px 'DM Serif Display'").then(paint,()=>{});
   const covers=Promise.all(list.slice(0,80).map(async s=>{if(!imgs.has(s))imgs.set(s,await coverImg(s.books))})).then(()=>{if(c.isConnected)paint()});
   v.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;sel=null;draw()});
-  const btn=v.querySelector("#shareLib");if(btn)shareBtn(btn,covers.then(()=>shelfCard(list,tab,app,imgs)),"Mi librería en Bukmi 📚");
-  const post=v.querySelector("#sharePost");if(post)shareBtn(post,covers.then(()=>shelfPost(list,tab,app,imgs)),"","Imagen para post de Instagram");
+  v.querySelectorAll("[data-y]").forEach(b=>b.onclick=()=>{year=b.dataset.y;sel=null;draw()});
+  const btn=v.querySelector("#shareLib");if(btn)shareBtn(btn,covers.then(()=>shelfCard(list,tab,app,imgs,label)),"Mi librería en Bukmi 📚");
+  const post=v.querySelector("#sharePost");if(post)shareBtn(post,covers.then(()=>shelfPost(list,tab,app,imgs,label)),"","Imagen para post de Instagram");
  };draw()}
 
 const W=1080,H=1920;
 function canvas(bg){const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle=bg;x.fillRect(0,0,W,H);x.textAlign="center";return [c,x]}
-async function shelfPost(list,tab,{loadImg},imgs){const logo=await loadImg("logo.png");await document.fonts?.ready;
+async function shelfPost(list,tab,{loadImg},imgs,year){const logo=await loadImg("logo.png");await document.fonts?.ready;
  const room=document.createElement("canvas");scene(room,list,null,imgs,1040);
  const c=document.createElement("canvas");c.width=W;c.height=1350;const x=c.getContext("2d");x.fillStyle="#BEA994";x.fillRect(0,0,W,1350);x.textAlign="center";
  x.fillStyle="#3F2415";x.font="80px 'DM Serif Display',serif";x.fillText(tab=="leido"?"Mi librería":tab=="quiero"?"Mis próximas lecturas":"Ahora leyendo",540,105,960);
- x.font="36px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"libro":"libros"}`,540,160);
+ x.font="36px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"libro":"libros"}${year?" · "+year:""}`,540,160);
  x.drawImage(room,(W-960)/2,185,960,960*room.height/room.width);
  if(logo){const h=150,w=h*logo.width/logo.height;x.drawImage(logo,540-w/2,1190,w,h)}
  return toFile(c,"bukmi-libreria-post.png")}
 const toFile=(c,name)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(new File([b],name,{type:"image/png"})):no(new Error("sin imagen")),"image/png"));
 function footer(x,logo){if(!logo)return;const h=200,w=h*logo.width/logo.height;x.drawImage(logo,540-w/2,1690,w,h)}
 
-async function shelfCard(list,tab,{loadImg},imgs){const logo=await loadImg("logo.png");await document.fonts?.ready;
+async function shelfCard(list,tab,{loadImg},imgs,year){const logo=await loadImg("logo.png");await document.fonts?.ready;
  const room=document.createElement("canvas");scene(room,list,null,imgs,1350);
  const [c,x]=canvas("#BEA994");
  x.fillStyle="#3F2415";x.font="88px 'DM Serif Display',serif";x.fillText(tab=="leido"?"Mi librería":tab=="quiero"?"Mis próximas lecturas":"Ahora leyendo",540,160,960);
- x.font="42px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"libro":"libros"}`,540,230);
+ x.font="42px 'DM Sans',sans-serif";x.fillText(`${list.length} ${list.length==1?"libro":"libros"}${year?" · "+year:""}`,540,230);
  const k=Math.min(W/room.width,1390/room.height),w=room.width*k,h=room.height*k;x.drawImage(room,(W-w)/2,270+(1390-h)/2,w,h);
  footer(x,logo);return toFile(c,"bukmi-mi-libreria.png")}
 
